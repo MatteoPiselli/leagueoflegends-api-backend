@@ -126,6 +126,17 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - **`validate(schemas, handler)`** : parse `params`, `query` et `body` avec zod et passe l'entrée typée au contrôleur. Échec : 400 `VALIDATION_ERROR`, avec `details: [{ location, path, message }]`. Seules les valeurs parsées atteignent le contrôleur.
 - **`error-handler`** : `{ error: { code, message, details? } }`. Seuls les messages d'`AppError` partent au client ; les erreurs de body-parser deviennent `INVALID_JSON` (400) ou `PAYLOAD_TOO_LARGE` (413) ; tout le reste donne 500 `INTERNAL_ERROR` et part dans les logs.
 
+### Client Riot
+
+`lib/riot/client.ts` est le seul point d'accès à l'API Riot (`riot.get(routing, path)`).
+
+- Hôtes fixes : `euw1` (summoner, league, maîtrises) et `europe` (compte, matchs). La clé part dans l'en-tête `X-Riot-Token`, jamais dans l'URL ni dans les logs.
+- Les chemins se construisent avec le gabarit `riotPath`, qui encode chaque valeur (`Nom#TAG`, espaces, accents, `../`).
+- File d'attente en mémoire par hôte (`rate-limiter.ts`) : 20 requêtes/s et 100 requêtes/2 min, les limites d'une clé personnelle. Les créneaux sont attribués dans l'ordre ; si le prochain créneau libre est à plus de 10 s, 503 `RIOT_RATE_LIMITED` (avec `retryAfterSeconds`) plutôt qu'une fonction Vercel qui attend.
+- 429 : l'hôte est bloqué pendant `Retry-After` si Riot indique une limite d'application (`X-Rate-Limit-Type: application` ou absent) ; une limite de méthode ou de service ne bloque que l'appel en cours ; un seul nouvel essai si l'attente est de 5 s au plus, sinon 503. 5xx : un nouvel essai, puis 502 `RIOT_UNAVAILABLE`. 401/403 : 502 et un log qui pointe la clé (elle expire toutes les 24 h). 404 : `RiotNotFoundError`, que chaque service traduit (joueur inconnu, etc.). Délai de 8 s par appel, sinon 504 `RIOT_TIMEOUT`.
+- Aucune réponse de Riot n'est renvoyée telle quelle au client.
+- Limite connue : la file vit dans chaque instance Vercel. Plusieurs instances simultanées peuvent dépasser ensemble le budget de la clé ; le chemin 429 reste alors le garde-fou (voir Questions ouvertes).
+
 ### Connexion MongoDB
 
 `lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING`. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
@@ -158,8 +169,9 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 - 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
+- 2026-12-21 — Client Riot : file 20/s et 100/2 min par hôte, attente max 10 s, un seul nouvel essai sur 429 court ou 5xx, délai 8 s.
 - 2026-12-21 — Connexion MongoDB mise en cache par instance, base `summonerfinder`, `strictQuery` activé, validation zod contre l'injection d'opérateurs.
 
 ## Questions ouvertes
 
-- Aucune pour l'instant.
+- File Riot partagée entre instances : faut-il un compteur commun (MongoDB) ou lire les en-têtes `X-App-Rate-Limit-Count` de Riot pour suivre le vrai budget ? À trancher si des 429 apparaissent en production ou avec une clé de production.
