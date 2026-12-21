@@ -206,6 +206,16 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - Tri : le plus joué d'abord, puis le meilleur winrate. Les remakes ne comptent pas.
 - Les briques communes sont dans `modules/matches/played-games.ts` (`playedGames` : parties comptées du joueur, sans remake ; `gameStats` : V/D, winrate, moyennes, KDA, CS/min ; `groupBy`) et `lib/stats.ts` (arrondis). Elles servent aussi au résumé du profil. Le service lit les matchs par `getMatches`, sans le calcul des LP.
 
+### Module profile-insights
+
+`GET /api/summoners/:puuid/insights?queue=all|solo|flex|normal` (toutes files par défaut) renvoie `{ data: { queue, summary, byRole, playedWith, byDay, updatedAt } }`, calculé sur les 20 derniers matchs du filtre, sans appel Riot en plus.
+
+- `summary` : V/D, winrate, moyennes K/D/A, KDA, CS/min et `streak` (série en cours depuis le match le plus récent, `{ result: "win" | "loss", count }`, `null` sans partie).
+- `byRole` : mêmes stats par poste (`TOP`, `JUNGLE`, `MIDDLE`, `BOTTOM`, `UTILITY`), le plus joué d'abord ; les parties sans poste sont ignorées.
+- `playedWith` : coéquipiers (même équipe, pas les adversaires) vus dans au moins 2 parties, avec le bilan commun ; 5 au plus, le plus fréquent d'abord ; Riot ID le plus récent.
+- `byDay` : parties regroupées par jour, coupé à minuit heure de Paris, jour le plus récent d'abord, avec le bilan V/D et les `matchId` du jour.
+- Remakes exclus partout.
+
 ### Connexion MongoDB
 
 `lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING`. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
@@ -242,6 +252,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 - 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
+- 2026-12-21 — Module profile-insights : une route pour résumé, rôles, « Joué avec » (2 parties communes minimum, 5 au plus) et jours (minuit heure de Paris).
 - 2026-12-21 — Module champion-stats : 20 derniers matchs de la file choisie (Solo/Duo par défaut, pas de filtre « toutes »), remakes exclus, KDA `null` sans mort.
 - 2026-12-21 — Module matches : liste de 20 identifiants en cache 5 min par filtre, détail stocké pour toujours, LP par match selon la règle de `lp-change.ts` (fenêtre de 15 min avant le relevé, match ambigu sans gain).
 - 2026-12-21 — Module masteries : un document par joueur avec le top 3 en tableau, au lieu d'un document par champion ; index `masteries.puuid` unique.

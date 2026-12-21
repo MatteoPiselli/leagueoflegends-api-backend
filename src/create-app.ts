@@ -8,6 +8,7 @@ import { type Limits, rateLimits } from "./middlewares/rate-limit";
 import { championStatsRouter } from "./modules/champion-stats/champion-stats.routes";
 import { matchesRouter, playerMatchesRouter } from "./modules/matches/matches.routes";
 import { masteriesRouter } from "./modules/masteries/masteries.routes";
+import { profileInsightsRouter } from "./modules/profile-insights/profile-insights.routes";
 import { rankedRouter } from "./modules/ranked/ranked.routes";
 import { summonerRouter } from "./modules/summoner/summoner.routes";
 
@@ -33,7 +34,7 @@ export function configureApp(app: Express, options: AppOptions = {}): Express {
 
   // Every route below needs MongoDB; /api/health stays up without it.
   app.use(ensureDb);
-  app.use("/api/summoners", summonerRouter, rankedRouter, masteriesRouter, playerMatchesRouter, championStatsRouter);
+  app.use("/api/summoners", summonerRouter, rankedRouter, masteriesRouter, playerMatchesRouter, championStatsRouter, profileInsightsRouter);
   app.use("/api/matches", matchesRouter);
 
   app.use(notFound);
