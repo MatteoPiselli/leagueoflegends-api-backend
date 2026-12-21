@@ -197,6 +197,15 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - Chaque match Solo/Duo ou Flex de la liste reçoit `lpChange` quand il est certain (voir « LP par match »).
 - Un match listé que Riot ne sert plus est ignoré ; une autre erreur Riot fait échouer la requête. 404 `SUMMONER_NOT_FOUND` pour un PUUID inconnu, 404 `MATCH_NOT_FOUND` pour un match inconnu.
 
+### Module champion-stats
+
+`GET /api/summoners/:puuid/champion-stats?queue=solo|flex|normal` (Solo/Duo par défaut) renvoie `{ data: { queue, games, champions, updatedAt } }`.
+
+- Calculé sur les 20 derniers matchs de la file, obtenus par le service matches : aucun appel Riot en plus de la liste et des matchs absents.
+- Par champion : parties, victoires, défaites, winrate (%), moyennes de kills, morts et assists, KDA `(K + A) / M` sur l'ensemble (`null` sans mort, affiché « Parfait »), CS par minute.
+- Tri : le plus joué d'abord, puis le meilleur winrate. Les remakes ne comptent pas.
+- Les briques communes sont dans `modules/matches/played-games.ts` (`playedGames` : parties comptées du joueur, sans remake ; `gameStats` : V/D, winrate, moyennes, KDA, CS/min ; `groupBy`) et `lib/stats.ts` (arrondis). Elles servent aussi au résumé du profil. Le service lit les matchs par `getMatches`, sans le calcul des LP.
+
 ### Connexion MongoDB
 
 `lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING`. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
@@ -233,6 +242,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 - 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
+- 2026-12-21 — Module champion-stats : 20 derniers matchs de la file choisie (Solo/Duo par défaut, pas de filtre « toutes »), remakes exclus, KDA `null` sans mort.
 - 2026-12-21 — Module matches : liste de 20 identifiants en cache 5 min par filtre, détail stocké pour toujours, LP par match selon la règle de `lp-change.ts` (fenêtre de 15 min avant le relevé, match ambigu sans gain).
 - 2026-12-21 — Module masteries : un document par joueur avec le top 3 en tableau, au lieu d'un document par champion ; index `masteries.puuid` unique.
 - 2026-12-21 — Module ranked : un document par joueur remplacé à chaque appel Riot, un relevé de LP par file classée à chaque appel ; files gardées : Solo/Duo et Flex.
