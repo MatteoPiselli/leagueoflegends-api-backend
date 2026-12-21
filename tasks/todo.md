@@ -96,6 +96,12 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] README réécrit en français (démarrage, variables, scripts, routes, organisation)
   - [x] Bilan de phase 1 ci-dessous
 
+## Phase 2 — Compléments backend (la phase 2 est celle du frontend)
+
+Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md), section « Demandes d'accès ».
+
+- [ ] Demandes d'accès, avant la tâche 4 du frontend : collection `access_requests`, routes `POST /internal/access/requests`, `GET /requests`, `POST /requests/:id/accept`, `DELETE /requests/:id`, `username` et `avatarUrl` sur les entrées (envoyés par `POST /check` à la connexion), accepter renouvelle une entrée expirée, plafond de 50 demandes en attente avec `queued`, validation des valeurs affichées, tests unitaires et d'intégration
+
 ## Phase 3 — Bascule
 
 - [ ] PR finale `refonte` → `main`, fusionnée en même temps que celle du frontend
@@ -106,13 +112,13 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
 
 ### Phase 1 (2026-12-21)
 
-- Backend réécrit en TypeScript (Express 5, Mongoose 9, zod 4) sur 14 PR empilées vers `refonte`, de [#3](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/3) à [#16](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/16), plus [#17](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/17) pour la tâche 15. Matteo a fusionné #3 à #16 dans `refonte` ; #17 reste à fusionner.
+- Backend réécrit en TypeScript (Express 5, Mongoose 9, zod 4) sur 14 PR empilées vers `refonte`, de [#3](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/3) à [#16](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/16), plus [#17](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/17) pour la tâche 15. Matteo a fusionné #3 à #17 dans `refonte`.
 - CI (lint, typecheck, build, tests) et preview Vercel vertes sur #3 à #17, vérifiées avec `gh pr checks`. `main` et les variables Vercel de production n'ont pas été touchés.
 - 238 tests (unitaires et Supertest sur MongoDB en mémoire), couverture 98,8 % des instructions et 89,8 % des branches. Aucun test ne lit le `.env`.
 - /simplify puis /security-review avant chaque commit ; aucune faille relevée.
 - Écarts aux docs, notés dans leurs « Décisions » : identifiants de ligue lolesports résolus par slug au lieu d'être en config ; contrôle d'accès en `POST` (e-mail hors URL) ; « Mettre à jour » sans compteur à part (caches frais 2 min) ; région Vercel Paris.
 - Reste à faire hors de mon périmètre : configurer `LOLESPORTS_API_KEY` sur Vercel pour vérifier les formats lolesports, non testables sans clé ; Auth.js côté Next en phase 2.
-- Questions ouvertes reportées : pagination des matchs, file Riot partagée entre instances Vercel (`docs/architecture.md`), adaptateur Auth.js et domaine Resend (`docs/acces.md`), lien de stream (`docs/esport.md`).
+- Questions ouvertes reportées : pagination des matchs, file Riot partagée entre instances Vercel (`docs/architecture.md`), adaptateur Auth.js et domaine Resend (`docs/acces.md`), lien de stream (`docs/esport.md`). Les trois derniers ont été tranchés ou reportés le 2026-12-21, au lancement de la phase 2.
 
 ### Phase 0 (2026-12-21)
 
