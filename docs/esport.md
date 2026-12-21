@@ -55,6 +55,8 @@ Chaque réponse porte `source` (`lolesports` ou `leaguepedia`), `stale` et `upda
 - Les ligues sont fixées par leur slug lolesports. Les identifiants sont résolus par `getLeagues` et mis en cache 24 h, ce qui évite d'écrire en dur des identifiants qui peuvent changer.
 - Leaguepedia : table Cargo `MatchSchedule`, pages `LIGUE/<année> Season/…`, `<année> Season World Championship…`, `<année> Mid-Season Invitational…`, sur 30 jours avant et après aujourd'hui (deux saisons au Nouvel An). Une requête par rafraîchissement, avec un `User-Agent` qui nomme l'application. Un match passé sans vainqueur est ignoré. Quand `source` vaut `leaguepedia`, l'accueil doit citer la source : « Données : Leaguepedia, CC BY-SA 3.0 ».
 - Délai de 8 s par appel ; une réponse lente compte comme un échec.
+- Côté écran, « International » regroupe les deux ligues `worlds` et `msi` : six entrées dans le sélecteur pour sept valeurs de `:league`.
+- Le lien « Regarder le stream » pointe vers lolesports.com, pas vers la chaîne de chaque ligue.
 
 ## Décisions
 
@@ -64,8 +66,8 @@ Chaque réponse porte `source` (`lolesports` ou `leaguepedia`), `stale` et `upda
 - 2026-12-21 — Leaguepedia en secours dès la V1 (choix de Matteo), pour le calendrier et les résultats ; le classement et le direct restent sur lolesports seul.
 - 2026-12-21 — Clé lolesports facultative (`LOLESPORTS_API_KEY`) ; identifiants de ligue résolus par slug et mis en cache 24 h au lieu d'être écrits en config.
 - 2026-12-21 — Le dernier résultat est servi avec `stale: true` si les sources échouent, sauf pour le direct au-delà de 15 min.
+- 2026-12-21 — « Regarder le stream » pointe vers lolesports.com : un seul lien, rien à maintenir par ligue.
 
 ## Questions ouvertes
 
-- Lien « Regarder le stream » : lien vers lolesports.com ou vers la chaîne officielle de la ligue ?
 - Les formats de l'API lolesports n'ont pas pu être vérifiés sans la clé : à contrôler sur la preview Vercel dès que `LOLESPORTS_API_KEY` y est configurée.
