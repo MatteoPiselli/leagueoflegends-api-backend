@@ -2,7 +2,7 @@
 
 Conception : [architecture.md](../docs/architecture.md) · [acces.md](../docs/acces.md) · [esport.md](../docs/esport.md).
 
-## Phase 0 — Socle (en cours, PR à ouvrir)
+## Phase 0 — Socle (terminée le 2026-12-21)
 
 - [x] Corriger le CLAUDE.md racine : dépôts `leagueoflegends-api-backend` / `leagueoflegends-api-frontend` au lieu de `backend/` / `frontend/`
 - [x] Créer la branche `refonte` depuis `main` et la pousser
@@ -11,7 +11,7 @@ Conception : [architecture.md](../docs/architecture.md) · [acces.md](../docs/ac
 - [x] Ajouter `.env.example` : `RIOT_API_KEY`, `CONNECTION_STRING`, `INTERNAL_API_TOKEN`, `OWNER_DISCORD_ID`, `PORT` (valeurs vides)
 - [x] Ajouter le champ `engines` (Node 22 LTS) et aligner la CI
 - [x] Réactiver `yarn test` dans la CI et retirer les vérifications fragiles (`ci.yml:30-40`, `ci.yml:104`)
-- [ ] `/simplify` puis `/security-review`, commit, PR `chore/phase-0-socle` → `refonte`, en français
+- [x] `/simplify` puis `/security-review`, commit, PR `chore/phase-0-socle` → `refonte`, en français
 
 ## Phase 1 — Réécriture backend (sur `refonte`, une PR par tâche)
 
@@ -48,4 +48,4 @@ Conception : [architecture.md](../docs/architecture.md) · [acces.md](../docs/ac
 - `engines.node` = `22.x`. La CI lit cette version via `node-version-file: package.json`, elle ne peut plus diverger (elle était en Node 24.11).
 - CI réduite à install + `yarn test`, déclenchée sur `main` et `refonte`, droits en lecture seule. Retirés : `node -c`, vérification des fichiers par `test -f`, démarrage du serveur, `yarn list`, génération d'un `.env.example`.
 - `.env.example` ajouté avec les 5 variables vides. `app.js` lit aussi `ORIGIN` (CORS) : à reprendre dans `config/env.ts` en phase 1.
-- Reste à faire : commit, PR `chore/phase-0-socle` vers `refonte` liée à celle du frontend. Rien ne sera fusionné, variables Vercel inchangées.
+- PR [MatteoPiselli/leagueoflegends-api-backend#1](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/1) fusionnée dans `refonte`, CI verte sur la PR et sur `refonte`. PR frontend liée, encore ouverte : [MatteoPiselli/leagueoflegends-api-frontend#1](https://github.com/MatteoPiselli/leagueoflegends-api-frontend/pull/1). Variables Vercel inchangées.
