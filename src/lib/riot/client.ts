@@ -23,6 +23,16 @@ export class RiotNotFoundError extends Error {
   }
 }
 
+/** Turns Riot's 404 into the caller's own error (unknown player...); other errors pass through. */
+export async function orNotFound<T>(request: Promise<T>, notFound: () => Error): Promise<T> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof RiotNotFoundError) throw notFound();
+    throw error;
+  }
+}
+
 export interface RiotClientOptions {
   apiKey?: () => string;
   fetch?: typeof fetch;

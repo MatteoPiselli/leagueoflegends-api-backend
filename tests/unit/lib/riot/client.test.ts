@@ -1,5 +1,5 @@
 import { AppError } from "../../../../src/lib/errors";
-import { RiotClient, RiotNotFoundError, riotPath } from "../../../../src/lib/riot/client";
+import { orNotFound, RiotClient, RiotNotFoundError, riotPath } from "../../../../src/lib/riot/client";
 
 function json(status: number, body: unknown = {}, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -152,5 +152,17 @@ describe("RiotClient.get", () => {
     for (let i = 0; i < 20; i++) await client.get("regional", "/x");
     expect(await caught(client.get("regional", "/x"))).toMatchObject({ status: 503, code: "RIOT_RATE_LIMITED" });
     expect(fetch).toHaveBeenCalledTimes(20);
+  });
+});
+
+describe("orNotFound", () => {
+  const mine = new Error("mine");
+  it("replaces a Riot 404 with the caller's error", async () => {
+    await expect(orNotFound(Promise.reject(new RiotNotFoundError()), () => mine)).rejects.toBe(mine);
+  });
+  it("lets other errors and results through", async () => {
+    const other = new Error("other");
+    await expect(orNotFound(Promise.reject(other), () => mine)).rejects.toBe(other);
+    await expect(orNotFound(Promise.resolve(1), () => mine)).resolves.toBe(1);
   });
 });
