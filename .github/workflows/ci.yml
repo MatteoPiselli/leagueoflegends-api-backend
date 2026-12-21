@@ -2,13 +2,21 @@ name: Backend CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, refonte]
   pull_request:
-    branches: [main]
+    branches: [main, refonte]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout code
@@ -17,99 +25,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24.11.0"
+          node-version-file: "package.json"
           cache: "yarn"
-          cache-dependency-path: "yarn.lock"
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
 
-      - name: Check for syntax errors
-        run: node -c app.js
-
-      # - name: Run unit tests
-      #   run: yarn test
-      #   env:
-      #     NODE_ENV: test
-      #     RIOT_API_KEY: test-api-key
-
-      # - name: Run tests with coverage
-      #   run: yarn test --coverage --watchAll=false
-      #   env:
-      #     NODE_ENV: test
-      #     RIOT_API_KEY: test-api-key
-
-      - name: Verify project structure
-        run: |
-          # Check core files
-          test -f app.js || exit 1
-          test -f package.json || exit 1
-          test -f database/connection.js || exit 1
-          test -f jest.config.js || exit 1
-          echo "✅ Core files exist"
-
-          # Check all controllers
-          test -f controllers/summonerController.js || exit 1
-          test -f controllers/rankedController.js || exit 1
-          test -f controllers/matchController.js || exit 1
-          test -f controllers/championController.js || exit 1
-          test -f controllers/masteryController.js || exit 1
-          echo "✅ All controllers exist"
-
-          # Check all APIs
-          test -f api/summonerApi.js || exit 1
-          test -f api/rankedApi.js || exit 1
-          test -f api/matchApi.js || exit 1
-          test -f api/masteriesApi.js || exit 1
-          test -f api/championApi.js || exit 1
-          echo "✅ All API modules exist"
-
-          # Check all models
-          test -f database/models/summoner.js || exit 1
-          test -f database/models/ranked.js || exit 1
-          test -f database/models/match.js || exit 1
-          test -f database/models/mastery.js || exit 1
-          test -f database/models/champion.js || exit 1
-          echo "✅ All database models exist"
-
-          # Check all routes
-          test -f routes/summoner.js || exit 1
-          test -f routes/ranked.js || exit 1
-          test -f routes/matchs.js || exit 1
-          test -f routes/masteries.js || exit 1
-          test -f routes/champions.js || exit 1
-          echo "✅ All route files exist"
-
-          # Check services structure
-          for domain in champion mastery match ranked summoner; do
-            test -d services/$domain || exit 1
-            test -f services/$domain/${domain}Service.js || exit 1
-            test -f services/$domain/${domain}DbService.js || exit 1
-            test -f services/$domain/${domain}ApiService.js || exit 1
-            echo "✅ $domain services exist"
-          done
-
-          # Check utils
-          test -f utils/delay.js || exit 1
-          test -f utils/riotRateLimit.js || exit 1
-          echo "✅ Global utils exist"
-
-      - name: Try starting the server
-        run: |
-          # Create temporary .env file for testing
-          echo "RIOT_API_KEY=test_key" > .env
-          echo "CONNECTION_STRING=mongodb://localhost:27017/test" >> .env
-
-          # Test that the app starts without errors (quick shutdown)
-          timeout 10s yarn start || [ $? -eq 124 ] && echo "✅ Server starts successfully"
-
-      - name: Validate dependencies
-        run: yarn list --depth=0
-
-      - name: Check environment variables template
-        run: |
-          if [ ! -f .env.example ]; then
-            echo "RIOT_API_KEY=your_riot_api_key_here" > .env.example
-            echo "CONNECTION_STRING=your_mongodb_connection_string" >> .env.example
-          fi
-          echo "✅ Environment variables template ready"
+      - name: Run tests
+        run: yarn test

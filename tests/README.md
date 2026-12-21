@@ -9,33 +9,25 @@ This test suite follows **TDD best practices** with Jest and Supertest to ensure
 ```
 tests/
 ├── setup.js                           # Global test configuration
-├── unit/                              # Unit tests
-│   ├── api/                           # Tests for Riot API functions
-│   │   ├── summonerApi.test.js        # getRiotId, getSummonerByPuuid
-│   │   ├── championApi.test.js        # getMatchIds, getMatchData
-│   │   ├── masteriesApi.test.js       # getMasteriesByPuuid
-│   │   ├── rankedApi.test.js          # getRankedByPuuid
-│   │   └── matchApi.test.js           # getMatchHistory, getMatchDetails
-│   ├── controllers/                   # Tests for Express controllers
-│   │   ├── summonerController.test.js
-│   │   ├── championController.test.js
-│   │   ├── masteryController.test.js
-│   │   ├── matchController.test.js
-│   │   └── rankedController.test.js
-│   └── database/                      # Database tests
-│       ├── connection.test.js         # MongoDB connection test
-│       └── models/                    # Tests for Mongoose models
-│           ├── summoner.test.js
-│           ├── match.test.js
-│           └── ranked.test.js
-└── integration/                       # Integration tests
-    ├── app.test.js                    # Full application tests
-    └── routes/                        # HTTP route tests
-        ├── champion.test.js
-        ├── masteries.test.js
-        ├── matchs.test.js
-        ├── ranked.test.js
-        └── summoner.test.js
+└── unit/                              # Unit tests
+    ├── api/                           # Tests for Riot API functions
+    │   ├── summonerApi.test.js        # getRiotId, getSummonerByPuuid
+    │   ├── championApi.test.js        # getMatchIds, getMatchData
+    │   ├── masteriesApi.test.js       # getMasteriesByPuuid
+    │   ├── rankedApi.test.js          # getRankedByPuuid
+    │   └── matchApi.test.js           # getMatchHistory, getMatchDetails
+    ├── controllers/                   # Tests for Express controllers
+    │   ├── summonerController.test.js
+    │   ├── championController.test.js
+    │   ├── masteryController.test.js
+    │   ├── matchController.test.js
+    │   └── rankedController.test.js
+    └── database/                      # Database tests
+        ├── connection.test.js         # MongoDB connection test
+        └── models/                    # Tests for Mongoose models
+            ├── summoner.test.js
+            ├── match.test.js
+            └── ranked.test.js
 ```
 
 ## 🎯 Test Types
@@ -64,15 +56,6 @@ Test **Mongoose models**:
 - Test defined indexes
 - Validate data types
 - **Note**: No real MongoDB connection, structure tests only
-
-### 4. **Integration Tests** (`integration/`)
-
-End-to-end tests for HTTP routes:
-
-- Test full request/response cycle
-- Verify route handlers with real controllers
-- Test middleware integration
-- Validate HTTP status codes and response formats
 
 ## 🛠️ Configuration
 

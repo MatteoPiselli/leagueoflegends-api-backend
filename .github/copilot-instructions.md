@@ -74,13 +74,12 @@ const results = await riotRateLimit(matchIds);
 ```
 tests/
 ├── setup.js                  # Mocks process.env, console.log
-├── unit/
-│   ├── api/                  # Test raw API functions (mock fetch)
-│   ├── controllers/          # Test controllers (mock services)
-│   └── database/
-│       ├── connection.test.js
-│       └── models/           # Test Mongoose schemas & indexes
-└── integration/              # End-to-end tests (WIP)
+└── unit/
+    ├── api/                  # Test raw API functions (mock fetch)
+    ├── controllers/          # Test controllers (mock services)
+    └── database/
+        ├── connection.test.js
+        └── models/           # Test Mongoose schemas & indexes
 ```
 
 ### Test Types & Patterns
