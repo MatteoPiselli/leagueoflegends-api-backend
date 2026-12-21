@@ -1,7 +1,13 @@
+/** @type {import('jest').Config} */
 module.exports = {
   testEnvironment: "node",
-  testTimeout: 10000,
+  roots: ["<rootDir>/tests"],
+  testMatch: ["**/*.test.ts"],
+  transform: { "^.+\\.ts$": ["ts-jest", { tsconfig: "tsconfig.json" }] },
+  setupFiles: ["<rootDir>/tests/setup-env.ts"],
+  globalSetup: "<rootDir>/tests/global-setup.ts",
+  globalTeardown: "<rootDir>/tests/global-teardown.ts",
   clearMocks: true,
-  forceExit: true,
-  setupFilesAfterEnv: ["<rootDir>/tests/setup.js"],
+  restoreMocks: true,
+  testTimeout: 15000,
 };

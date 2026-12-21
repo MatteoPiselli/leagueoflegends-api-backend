@@ -25,3 +25,7 @@ SummonerFinder : app **privée** de recherche d'un joueur League of Legends EUW 
 | 2026-12-21 | Pas de courbe des LP ; LP par match seulement quand il est certain | [architecture.md](../docs/architecture.md) |
 | 2026-12-21 | Noms des dépôts inchangés, CLAUDE.md à corriger | — |
 | 2026-12-21 | L'app actuelle reste en ligne jusqu'à la bascule | — |
+| 2026-12-21 | Pile phase 1 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.0, Jest 30, ESLint 9, CommonJS | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | Point d'entrée Vercel `src/app.ts`, serveur local `src/local.ts` | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | Phase 1 en branches empilées, PR vers `refonte` fusionnées dans l'ordre | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | Secours Leaguepedia dès la V1 du module esport | [esport.md](../docs/esport.md) |
