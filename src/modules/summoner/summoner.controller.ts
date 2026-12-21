@@ -1,5 +1,6 @@
+import { puuidParams } from "../../lib/schemas";
 import { validate } from "../../middlewares/validate";
-import { puuidParams, riotIdParams } from "./summoner.schema";
+import { riotIdParams } from "./summoner.schema";
 import * as service from "./summoner.service";
 
 export const getByRiotId = validate({ params: riotIdParams }, async ({ params }, _req, res) => {

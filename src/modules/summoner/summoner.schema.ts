@@ -16,7 +16,3 @@ export const riotIdParams = z.object({
     .regex(/^[\p{L}\p{N}]{2,5}$/u, "Invalid tag line"),
 });
 
-/** Riot PUUIDs are 78 characters of base64url. */
-export const puuidParams = z.object({
-  puuid: z.string().regex(/^[\w-]{40,100}$/, "Invalid PUUID"),
-});
