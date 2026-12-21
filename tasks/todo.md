@@ -27,11 +27,16 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] Helper de test `mongodb-memory-server`, cache du binaire MongoDB en CI
   - [x] `.env.example` : `ORIGIN` absent (plus de CORS), variables de `acces.md` utiles au backend
   - [x] CI : lint + typecheck + build + test ; ancien `vercel.json` (legacy, pointait vers `app.js`) supprimé, le nouveau arrive à la tâche 14
-- [ ] 2. `lib/db.ts` (`feat/p1-db`)
+- [x] 2. `lib/db.ts` (`feat/p1-db`) — [PR #4](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/4), CI et preview Vercel verts
   - [x] Connexion mise en cache par instance (variable de module : suffit sur Vercel), échec oublié pour réessayer
   - [x] Middleware `ensureDb` devant toutes les routes sauf `/api/health`, nouvelle base `summonerfinder`
   - [x] Tests unitaires (cache, appels concurrents, nouvel essai, `ensureDb`) et d'intégration (vraie connexion)
-- [ ] 3. Middlewares (`feat/p1-middlewares`) : `internal-auth` (comparaison à temps constant), `error-handler` (`{ error: { code, message } }`), `not-found`, `validate` (zod sur params/query/body), `rate-limit`, helmet
+- [ ] 3. Middlewares (`feat/p1-middlewares`)
+  - [x] `internal-auth` (comparaison à temps constant sur empreintes SHA-256), vérifié avant le parsing du corps
+  - [x] `error-handler` (`{ error: { code, message, details? } }`), `not-found`, `AppError`
+  - [x] `validate(schemas, handler)` : zod sur params/query/body, entrée typée pour le contrôleur
+  - [x] `rate-limit` : 60/min par appelant (`X-User-Id` ou IP), 300/min par instance ; helmet ; `trust proxy` 1
+  - [x] Tests unitaires et d'intégration (401, 404, JSON invalide, 413, 429, en-têtes helmet, pas de CORS)
 - [ ] 4. `lib/riot/client.ts` (`feat/p1-riot-client`) : `X-Riot-Token`, `euw1` / `europe`, segments encodés, file d'attente 20/s et 100/2 min, retry 429 selon `Retry-After` plafonné, délai max par appel
 - [ ] 5. Module `summoner` (`feat/p1-summoner`) : Riot ID `Nom#TAG`, cache 24 h, `puuid` unique
 - [ ] 6. Module `ranked` (`feat/p1-ranked`) : cache 10 min, relevé de LP à chaque appel Riot
