@@ -89,7 +89,7 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
 - [x] 14. Nouveau `vercel.json` (`chore/p1-vercel`), preview Vercel de la branche — [PR #16](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/16), CI et preview Vercel verts
   - [x] `vercel.json` minimal : `$schema` et région Paris (`cdg1`), sans `builds` ni `routes`
   - [x] Test qui garde ces deux règles
-- [ ] 15. CI complète (`ci/p1-ci`) : couverture, vérification que chaque module a ses tests unitaires et d'intégration, README, bilan de phase 1
+- [x] 15. CI complète (`ci/p1-ci`) : couverture, vérification que chaque module a ses tests unitaires et d'intégration, README, bilan de phase 1 — [PR #17](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/17), CI et preview Vercel verts sur c3685a8
   - [x] `yarn test:coverage` dans la CI, seuils 95 / 85 / 95 / 95 (instructions, branches, fonctions, lignes)
   - [x] Test `module-tests.test.ts` : chaque dossier de `src/modules` a ses tests unitaires et son test d'intégration
   - [x] Tests unitaires ajoutés pour `esport` (`splitSchedule`) et `refresh`, qui en manquaient
@@ -106,8 +106,8 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
 
 ### Phase 1 (2026-12-21)
 
-- Backend réécrit en TypeScript (Express 5, Mongoose 9, zod 4) sur 14 PR empilées vers `refonte`, de [#3](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/3) à [#16](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/16), plus la PR de la tâche 15. Aucune n'est fusionnée : à fusionner dans l'ordre, chacune après la précédente.
-- CI (lint, typecheck, build, tests) et preview Vercel vertes sur #3 à #16, vérifiées avec `gh pr checks`. `main` et les variables Vercel de production n'ont pas été touchés.
+- Backend réécrit en TypeScript (Express 5, Mongoose 9, zod 4) sur 14 PR empilées vers `refonte`, de [#3](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/3) à [#16](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/16), plus [#17](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/17) pour la tâche 15. Matteo a fusionné #3 à #16 dans `refonte` ; #17 reste à fusionner.
+- CI (lint, typecheck, build, tests) et preview Vercel vertes sur #3 à #17, vérifiées avec `gh pr checks`. `main` et les variables Vercel de production n'ont pas été touchés.
 - 238 tests (unitaires et Supertest sur MongoDB en mémoire), couverture 98,8 % des instructions et 89,8 % des branches. Aucun test ne lit le `.env`.
 - /simplify puis /security-review avant chaque commit ; aucune faille relevée.
 - Écarts aux docs, notés dans leurs « Décisions » : identifiants de ligue lolesports résolus par slug au lieu d'être en config ; contrôle d'accès en `POST` (e-mail hors URL) ; « Mettre à jour » sans compteur à part (caches frais 2 min) ; région Vercel Paris.
