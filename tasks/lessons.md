@@ -15,3 +15,7 @@ Format : **Contexte** → **Erreur** → **Règle**.
 **Contexte** : premier déploiement preview Vercel du squelette TypeScript (phase 1, 2026-12-21).
 **Erreur** : `src/app.ts` déléguait la création de l'app à `create-app.ts` ; Vercel refuse un point d'entrée qui n'importe pas `express` lui-même (`No entrypoint found which imports express`). La CI était verte, seul le check Vercel a échoué.
 **Règle** : lire les conditions de détection d'une plateforme au mot près, et vérifier le check Vercel de chaque PR (pas seulement la CI) avant de passer à la suite.
+
+**Contexte** : choix de la région Vercel (phase 1, tâche 14, 2026-12-21).
+**Erreur** : question posée en termes techniques (« région la plus proche du cluster ») ; Matteo n'y voyait pas l'intérêt, comme plus tôt pour le point d'entrée Vercel.
+**Règle** : dans une question à Matteo, dire d'abord ce que le choix change pour lui (vitesse, coût, risque), avec un ordre de grandeur, puis proposer une option recommandée ; le détail technique vient après.

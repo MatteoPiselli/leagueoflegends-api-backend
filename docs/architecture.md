@@ -77,6 +77,7 @@ Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.0, Jest 30 + ts-jest 29, Super
 
 - TypeScript 7 est écarté tant que ts-jest (`<7`) et typescript-eslint (`<6.1`) ne le supportent pas.
 - ESLint 10 est écarté : une de ses dépendances (`hookified`) exige Node 22.18, le poste local est en 22.14.
+- `vercel.json` ne contient que la région, Paris (`cdg1`) : sans elle, les fonctions tournent à Washington et chaque appel à Riot EUW et à la base traverse l'Atlantique (environ 0,1 s par aller-retour). Pas de `builds` ni de `routes`, qui repasseraient Vercel en mode ancien et couperaient la détection d'Express.
 - Vercel détecte Express sans configuration dans `src/app.ts`, à condition que ce fichier importe lui-même `express` (sinon : `No entrypoint found which imports express`). Le serveur local s'appelle `local.ts` et non `server.ts`, car `src/server.ts` fait aussi partie des points d'entrée que Vercel détecte.
 - Les variables d'environnement sont lues par `node --env-file` (pas de `dotenv`) et validées par zod au premier usage. Le message d'erreur ne cite que les noms des variables.
 - `ORIGIN` disparaît : plus de CORS, le navigateur n'appelle jamais le backend.
@@ -263,6 +264,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 - 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
+- 2026-12-21 — `vercel.json` minimal : région Paris (`cdg1`), choix de Matteo ; détection automatique d'Express conservée.
 - 2026-12-21 — « Mettre à jour » : chaque cache du joueur est frais 2 min seulement ; pas de 429, un second clic sert les mêmes données.
 - 2026-12-21 — Module access : voir [acces.md](acces.md) (contrôle en POST, admin propriétaire).
 - 2026-12-21 — Module esport : voir [esport.md](esport.md) (direct, calendrier, classement, cache dans `esport_cache`).
