@@ -57,12 +57,15 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] `GET /api/summoners/:puuid/masteries` : top 3, cache 1 h
   - [x] Un document par joueur, top 3 remplacé en entier (index `masteries.puuid` unique, documenté)
   - [x] Tests unitaires (service) et d'intégration (cache, remplacement, 404, 400)
-- [ ] 8. Module `matches` (`feat/p1-matches`)
+- [x] 8. Module `matches` (`feat/p1-matches`) — [PR #10](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/10), CI et preview Vercel verts
   - [x] `GET /api/summoners/:puuid/matches?queue=` : 20 derniers matchs, liste en cache 5 min par filtre
   - [x] `GET /api/matches/:matchId` : détail stocké pour toujours, seuls les matchs absents sont demandés à Riot
   - [x] LP par match quand il est certain (`lp-change.ts`), documenté avec un schéma
   - [x] Tests unitaires (règle de LP, conversion, schémas) et d'intégration (cache, filtre, LP, 404, 400, 503)
-- [ ] 9. Module `champion-stats` (`feat/p1-champion-stats`) : 20 derniers matchs par file
+- [ ] 9. Module `champion-stats` (`feat/p1-champion-stats`)
+  - [x] `GET /api/summoners/:puuid/champion-stats?queue=solo|flex|normal` : 20 derniers matchs de la file
+  - [x] Parties, V/D, winrate, moyennes K/D/A, KDA, CS/min ; remakes exclus ; aucun appel Riot en plus
+  - [x] Tests unitaires (calcul, arrondis) et d'intégration (file par défaut, filtre, 400)
 - [ ] 10. Module `profile-insights` (`feat/p1-profile-insights`) : résumé, par rôle, « Joué avec », regroupement par jour
 - [ ] 11. Module `esport` (`feat/p1-esport`) : lolesports, cache 15 min, `getLive` 1 min, secours Leaguepedia dès la V1
 - [ ] 12. Module `access` (`feat/p1-access`) : liste d'accès, check interne, routes admin propriétaire

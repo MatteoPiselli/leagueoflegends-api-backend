@@ -126,9 +126,18 @@ async function getMatchIds(puuid: string, queue: QueueFilter, now: number): Prom
  * 5 min; match details are stored for good.
  */
 export async function getMatchList(puuid: string, queue: QueueFilter, now = Date.now()): Promise<MatchList> {
-  const { matchIds, updatedAt } = await getMatchIds(puuid, queue, now);
-  const matches = await loadMatches(matchIds);
+  const { matches, updatedAt } = await getMatches(puuid, queue, now);
   return { matches: await withLpChanges(puuid, matches), updatedAt };
+}
+
+/** The same last 20 matches without LP changes, for the views computed from them. */
+export async function getMatches(
+  puuid: string,
+  queue: QueueFilter,
+  now = Date.now(),
+): Promise<{ matches: Match[]; updatedAt: Date }> {
+  const { matchIds, updatedAt } = await getMatchIds(puuid, queue, now);
+  return { matches: await loadMatches(matchIds), updatedAt };
 }
 
 /** One match, from the database or, the first time, from Riot. */
