@@ -159,6 +159,14 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - Chaque appel Riot ajoute un relevé par file classée dans `lp_snapshots` `{ puuid, queue, tier, division, lp, wins, losses, at }`, `at` étant l'heure de l'appel. Les relevés servent au LP par match (tâche 8).
 - 404 `SUMMONER_NOT_FOUND` si Riot ne connaît pas ce PUUID.
 
+### Module masteries
+
+`GET /api/summoners/:puuid/masteries` renvoie `{ data: { champions: [{ championId, level, points, lastPlayedAt }], updatedAt } }`, les 3 meilleurs champions en premier.
+
+- Cache 1 h, sinon `champion-mastery-v4 /by-puuid/{puuid}/top?count=3` (euw1).
+- Un document par joueur avec le top 3 en tableau, remplacé en entier : un champion sorti du top ne reste pas en base. Cela remplace l'index `masteries { puuid, championId }` prévu au départ par `masteries.puuid` unique.
+- Le nom et l'image du champion viennent de Data Dragon côté Next, à partir de `championId`.
+
 ### Connexion MongoDB
 
 `lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING`. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
@@ -170,7 +178,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - `summoners.puuid` unique
 - `summoners { riotIdKey, updatedAt: -1 }` (non unique : un Riot ID peut changer de compte, le plus récent l'emporte)
 - `matches.matchId` unique
-- `masteries { puuid, championId }` unique
+- `masteries.puuid` unique (un document par joueur, top 3 en tableau)
 - `rankeds.puuid` unique
 - `lp_snapshots { puuid, queue, at }`
 - `access_entries { type, identifier }` unique
@@ -193,6 +201,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 - 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
+- 2026-12-21 — Module masteries : un document par joueur avec le top 3 en tableau, au lieu d'un document par champion ; index `masteries.puuid` unique.
 - 2026-12-21 — Module ranked : un document par joueur remplacé à chaque appel Riot, un relevé de LP par file classée à chaque appel ; files gardées : Solo/Duo et Flex.
 - 2026-12-21 — Module summoner : recherche insensible à la casse par `riotIdKey`, cache 24 h, route par PUUID en plus de la route par Riot ID.
 - 2026-12-21 — Client Riot : file 20/s et 100/2 min par hôte, attente max 10 s, un seul nouvel essai sur 429 court ou 5xx, délai 8 s.
