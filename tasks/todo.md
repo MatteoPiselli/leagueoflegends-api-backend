@@ -70,14 +70,18 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] `GET /api/summoners/:puuid/insights?queue=` : résumé avec série en cours, stats par rôle
   - [x] « Joué avec » (2 parties communes minimum, 5 au plus) et regroupement par jour (heure de Paris)
   - [x] Tests unitaires (série, rôles, coéquipiers, jours) et d'intégration
-- [ ] 11. Module `esport` (`feat/p1-esport`)
+- [x] 11. Module `esport` (`feat/p1-esport`) — [PR #13](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/13), CI et preview Vercel verts (formats lolesports encore à vérifier avec la clé)
   - [x] `GET /api/esport/live` (1 min), `/:league/schedule` et `/:league/standings` (15 min)
   - [x] lolesports (clé facultative `LOLESPORTS_API_KEY`, ajoutée à `.env.example`), Leaguepedia en secours pour le calendrier
   - [x] Dernier résultat servi avec `stale: true`, sinon 503 `ESPORT_UNAVAILABLE` ; direct masqué au-delà de 15 min
   - [x] Requête Leaguepedia vérifiée sur les vraies données (LEC 2026)
   - [ ] Formats lolesports à vérifier sur la preview Vercel quand la clé y sera configurée (par Matteo)
   - [x] Tests unitaires (conversions des deux sources) et d'intégration (cache, secours, stale, 503, 400)
-- [ ] 12. Module `access` (`feat/p1-access`) : liste d'accès, check interne, routes admin propriétaire
+- [ ] 12. Module `access` (`feat/p1-access`)
+  - [x] `POST /internal/access/check` : propriétaire, invitation en cours, expirée ou absente
+  - [x] Routes admin `GET`, `POST`, `DELETE /internal/access/entries`, réservées au propriétaire (`require-owner.ts`)
+  - [x] E-mails normalisés, expiration 7 / 30 / 90 jours ou jamais, 409 sur doublon
+  - [x] Tests unitaires (schémas, service) et d'intégration (check, admin, 401, 403, 400)
 - [ ] 13. « Mettre à jour » (`feat/p1-refresh`) : force le rafraîchissement, 2 min minimum par joueur
 - [ ] 14. Nouveau `vercel.json` (`chore/p1-vercel`), preview Vercel de la branche
 - [ ] 15. CI complète (`ci/p1-ci`) : couverture, vérification que chaque module a ses tests unitaires et d'intégration, README, bilan de phase 1
