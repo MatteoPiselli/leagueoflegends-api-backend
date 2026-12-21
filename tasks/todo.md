@@ -43,12 +43,16 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] 429 : blocage selon `Retry-After`, un nouvel essai si ≤ 5 s ; 5xx : un nouvel essai ; délai 8 s (504)
   - [x] Erreurs Riot traduites en `AppError` sans détail, `RiotNotFoundError` pour les 404
   - [x] Tests unitaires (file, horloge simulée, fetch simulé)
-- [ ] 5. Module `summoner` (`feat/p1-summoner`)
+- [x] 5. Module `summoner` (`feat/p1-summoner`) — [PR #7](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/7), CI et preview Vercel verts
   - [x] `GET /api/summoners/by-riot-id/:gameName/:tagLine` et `GET /api/summoners/:puuid`, entrées validées par zod
   - [x] Cache 24 h, `puuid` unique, recherche insensible à la casse (`riotIdKey`)
   - [x] 404 `SUMMONER_NOT_FOUND`, aucun champ interne dans la réponse
   - [x] Tests unitaires (schéma, service) et d'intégration (Supertest + MongoDB)
-- [ ] 6. Module `ranked` (`feat/p1-ranked`) : cache 10 min, relevé de LP à chaque appel Riot
+- [ ] 6. Module `ranked` (`feat/p1-ranked`)
+  - [x] `GET /api/summoners/:puuid/ranked` : Solo/Duo et Flex, `null` si non classé
+  - [x] Cache 10 min, un document par joueur
+  - [x] Relevé de LP dans `lp_snapshots` à chaque appel Riot
+  - [x] Tests unitaires (service) et d'intégration (cache, relevés, 404, 400)
 - [ ] 7. Module `masteries` (`feat/p1-masteries`) : top 3, cache 1 h, remplacement complet
 - [ ] 8. Module `matches` (`feat/p1-matches`) : liste 5 min, détail permanent, LP par match quand il est certain
 - [ ] 9. Module `champion-stats` (`feat/p1-champion-stats`) : 20 derniers matchs par file

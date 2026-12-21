@@ -1,4 +1,5 @@
-import { puuidParams, riotIdParams } from "../../../../src/modules/summoner/summoner.schema";
+import { puuidParams } from "../../../../src/lib/schemas";
+import { riotIdParams } from "../../../../src/modules/summoner/summoner.schema";
 
 describe("riotIdParams", () => {
   it.each([
