@@ -1,7 +1,7 @@
-import express from "express";
+import express, { type Express } from "express";
 
-export function createApp() {
-  const app = express();
+/** Adds middlewares and routes to an Express instance. */
+export function configureApp(app: Express): Express {
   app.disable("x-powered-by");
   app.use(express.json({ limit: "10kb" }));
 
@@ -10,4 +10,8 @@ export function createApp() {
   });
 
   return app;
+}
+
+export function createApp(): Express {
+  return configureApp(express());
 }

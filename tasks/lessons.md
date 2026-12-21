@@ -11,3 +11,7 @@ Format : **Contexte** → **Erreur** → **Règle**.
 **Contexte** : compte rendu de /security-review du squelette TypeScript (phase 1, 2026-12-21).
 **Erreur** : rapport et messages écrits en anglais, parce que le gabarit du skill était en anglais.
 **Règle** : toute réponse à Matteo est en français, même quand un skill, un sous-agent ou un outil produit de l'anglais : traduire avant de répondre. Seuls le code, ses commentaires et les messages techniques cités restent dans leur langue.
+
+**Contexte** : premier déploiement preview Vercel du squelette TypeScript (phase 1, 2026-12-21).
+**Erreur** : `src/app.ts` déléguait la création de l'app à `create-app.ts` ; Vercel refuse un point d'entrée qui n'importe pas `express` lui-même (`No entrypoint found which imports express`). La CI était verte, seul le check Vercel a échoué.
+**Règle** : lire les conditions de détection d'une plateforme au mot près, et vérifier le check Vercel de chaque PR (pas seulement la CI) avant de passer à la suite.
