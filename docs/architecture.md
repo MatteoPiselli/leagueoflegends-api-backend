@@ -117,6 +117,12 @@ Riot ne fournit ni historique de LP ni gain de LP par partie. Le backend enregis
 
 Le gain d'un match est calculé en comparant deux relevés consécutifs sur une échelle continue (les changements de division comptent). Il n'est renvoyé **que si une seule partie classée de cette file** sépare les deux relevés (`wins + losses` a augmenté de 1 et un seul match de la file dans l'intervalle). Sinon, le champ est absent et rien n'est affiché. Pas de courbe des LP.
 
+### Connexion MongoDB
+
+`lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING`. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
+
+`strictQuery` est activé : un filtre sur un champ absent du schéma est ignoré. `sanitizeFilter` n'est pas activé globalement, car les dépôts utilisent `$gt` / `$lt` ; la protection contre l'injection d'opérateurs vient de zod, qui ne laisse passer que des types primitifs.
+
 ### Index MongoDB
 
 - `summoners.puuid` unique
@@ -142,6 +148,7 @@ Le gain d'un match est calculé en comparant deux relevés consécutifs sur une 
 - 2026-12-21 — Point d'entrée Vercel `src/app.ts` (Express sans configuration), serveur local `src/local.ts`.
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
+- 2026-12-21 — Connexion MongoDB mise en cache par instance, base `summonerfinder`, `strictQuery` activé, validation zod contre l'injection d'opérateurs.
 
 ## Questions ouvertes
 
