@@ -28,8 +28,25 @@ jobs:
           node-version-file: "package.json"
           cache: "yarn"
 
+      # mongodb-memory-server downloads a mongod binary (~100 MB) on first use.
+      # Keep the version in the key in step with MONGOD_VERSION (tests/global-setup.ts).
+      - name: Cache MongoDB binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-8.2.6
+
       - name: Install dependencies
         run: yarn install --frozen-lockfile
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Typecheck
+        run: yarn typecheck
+
+      - name: Build
+        run: yarn build
 
       - name: Run tests
         run: yarn test

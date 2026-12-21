@@ -15,21 +15,32 @@ Conception : [architecture.md](../docs/architecture.md) · [acces.md](../docs/ac
 
 ## Phase 1 — Réécriture backend (sur `refonte`, une PR par tâche)
 
-- [ ] Squelette TypeScript : `src/app.ts`, `server.ts`, `config/env.ts` (zod), ESLint, Jest, `mongodb-memory-server` (versions vérifiées sur Context7)
-- [ ] `lib/db.ts` (connexion mise en cache) et nouvelle base MongoDB
-- [ ] Middlewares : `internal-auth`, `error-handler`, `not-found`, `validate`, `rate-limit`, helmet
-- [ ] `lib/riot/client.ts` : `X-Riot-Token`, EUW, file d'attente, retry 429
-- [ ] Module `summoner` (Riot ID `Nom#TAG`, cache 24 h)
-- [ ] Module `ranked` (cache 10 min, relevé de LP à chaque appel Riot)
-- [ ] Module `masteries` (top 3, cache 1 h, remplacement complet)
-- [ ] Module `matches` (liste 5 min, détail permanent, LP par match quand il est certain)
-- [ ] Module `champion-stats` (20 derniers matchs par file)
-- [ ] Module `profile-insights` (résumé, par rôle, « Joué avec », regroupement par jour)
-- [ ] Module `esport` (lolesports, cache 15 min, `getLive` 1 min)
-- [ ] Module `access` (liste d'accès, check interne, routes admin propriétaire)
-- [ ] « Mettre à jour » : force le rafraîchissement, 2 min minimum par joueur
-- [ ] Nouveau `vercel.json`, preview Vercel de `refonte`
-- [ ] Tests unitaires + intégration Supertest sur chaque module, CI complète
+Branches empilées : chaque branche part de la précédente, chaque PR vise `refonte` et se fusionne dans l'ordre (décision du 2026-12-21). Chaque tâche : code + tests unitaires + tests d'intégration Supertest (`mongodb-memory-server`), `yarn lint`, `yarn typecheck` et `yarn test` verts en local, `/simplify`, `/security-review`, commit, push, PR en français, CI verte.
+
+Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.0, Jest 30 + ts-jest, Supertest 7, mongodb-memory-server 12, helmet 9, express-rate-limit 8, ESLint 10 + typescript-eslint, CommonJS.
+
+- [ ] 1. Squelette TypeScript (`feat/p1-squelette-ts`)
+  - [x] Supprimer l'ancien code JS (`api/`, `controllers/`, `database/`, `routes/`, `services/`, `utils/`, `bin/`, `public/`, `app.js`, anciens tests) et ses dépendances (cors, cookie-parser, dotenv, morgan, debug, nodemon)
+  - [x] `tsconfig.json`, `eslint.config.mjs`, `jest.config.js`, scripts `dev` / `build` / `typecheck` / `lint` / `test`
+  - [x] `src/app.ts` (`export = app`, détecté par Vercel), `src/create-app.ts`, `src/local.ts` (écoute locale, `--env-file`), `src/config/env.ts` (zod)
+  - [x] Route `GET /api/health` et premier test Supertest
+  - [x] Helper de test `mongodb-memory-server`, cache du binaire MongoDB en CI
+  - [x] `.env.example` : `ORIGIN` absent (plus de CORS), variables de `acces.md` utiles au backend
+  - [x] CI : lint + typecheck + build + test ; ancien `vercel.json` (legacy, pointait vers `app.js`) supprimé, le nouveau arrive à la tâche 14
+- [ ] 2. `lib/db.ts` (`feat/p1-db`) : connexion mise en cache sur `globalThis`, middleware `ensureDb`, nouvelle base `summonerfinder`
+- [ ] 3. Middlewares (`feat/p1-middlewares`) : `internal-auth` (comparaison à temps constant), `error-handler` (`{ error: { code, message } }`), `not-found`, `validate` (zod sur params/query/body), `rate-limit`, helmet
+- [ ] 4. `lib/riot/client.ts` (`feat/p1-riot-client`) : `X-Riot-Token`, `euw1` / `europe`, segments encodés, file d'attente 20/s et 100/2 min, retry 429 selon `Retry-After` plafonné, délai max par appel
+- [ ] 5. Module `summoner` (`feat/p1-summoner`) : Riot ID `Nom#TAG`, cache 24 h, `puuid` unique
+- [ ] 6. Module `ranked` (`feat/p1-ranked`) : cache 10 min, relevé de LP à chaque appel Riot
+- [ ] 7. Module `masteries` (`feat/p1-masteries`) : top 3, cache 1 h, remplacement complet
+- [ ] 8. Module `matches` (`feat/p1-matches`) : liste 5 min, détail permanent, LP par match quand il est certain
+- [ ] 9. Module `champion-stats` (`feat/p1-champion-stats`) : 20 derniers matchs par file
+- [ ] 10. Module `profile-insights` (`feat/p1-profile-insights`) : résumé, par rôle, « Joué avec », regroupement par jour
+- [ ] 11. Module `esport` (`feat/p1-esport`) : lolesports, cache 15 min, `getLive` 1 min, secours Leaguepedia dès la V1
+- [ ] 12. Module `access` (`feat/p1-access`) : liste d'accès, check interne, routes admin propriétaire
+- [ ] 13. « Mettre à jour » (`feat/p1-refresh`) : force le rafraîchissement, 2 min minimum par joueur
+- [ ] 14. Nouveau `vercel.json` (`chore/p1-vercel`), preview Vercel de la branche
+- [ ] 15. CI complète (`ci/p1-ci`) : couverture, vérification que chaque module a ses tests unitaires et d'intégration, README, bilan de phase 1
 
 ## Phase 3 — Bascule
 

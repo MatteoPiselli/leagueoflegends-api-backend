@@ -37,8 +37,9 @@ Réécriture complète sur la branche `refonte`, en TypeScript, organisée par d
 
 ```
 src/
-  app.ts                    # assemble middlewares et routes
-  server.ts                 # écoute locale (remplace bin/www)
+  app.ts                    # point d'entrée Vercel : importe express, `export = app`
+  create-app.ts             # configureApp() ajoute middlewares et routes ; createApp() pour les tests
+  local.ts                  # écoute locale, `yarn dev` (remplace bin/www)
   config/env.ts             # variables validées au démarrage (zod)
   lib/
     db.ts                   # connexion Mongo mise en cache (serverless)
@@ -68,6 +69,17 @@ flowchart LR
   EC --> LOL[API lolesports]
   CT -. erreur .-> EH[error-handler]
 ```
+
+### Pile
+
+Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.0, Jest 30 + ts-jest 29, Supertest 7, mongodb-memory-server 12, helmet 9, express-rate-limit 8, ESLint 9 + typescript-eslint 8. Modules CommonJS (`"type": "commonjs"`, `module: nodenext`), Node 22.
+
+- TypeScript 7 est écarté tant que ts-jest (`<7`) et typescript-eslint (`<6.1`) ne le supportent pas.
+- ESLint 10 est écarté : une de ses dépendances (`hookified`) exige Node 22.18, le poste local est en 22.14.
+- Vercel détecte Express sans configuration dans `src/app.ts`, à condition que ce fichier importe lui-même `express` (sinon : `No entrypoint found which imports express`). Le serveur local s'appelle `local.ts` et non `server.ts`, car `src/server.ts` fait aussi partie des points d'entrée que Vercel détecte.
+- Les variables d'environnement sont lues par `node --env-file` (pas de `dotenv`) et validées par zod au premier usage. Le message d'erreur ne cite que les noms des variables.
+- `ORIGIN` disparaît : plus de CORS, le navigateur n'appelle jamais le backend.
+- Tests : le driver MongoDB 7 charge `os` par un `import()` dynamique, que le bac à sable CJS de Jest refuse sans `--experimental-vm-modules` (métadonnées vides, connexion refusée). `yarn test` lance donc Jest avec ce flag, ce qui couvre tous les clients MongoDB créés pendant les tests.
 
 ### Règles
 
@@ -126,8 +138,11 @@ Le gain d'un match est calculé en comparant deux relevés consécutifs sur une 
 - 2026-12-21 — Pas de courbe des LP. LP par match affiché seulement quand il est certain.
 - 2026-12-21 — Les noms des dépôts ne changent pas ; le CLAUDE.md sera corrigé.
 - 2026-12-21 — L'app actuelle reste en ligne telle quelle jusqu'à la bascule.
+- 2026-12-21 — Pile de la section « Pile » validée (versions vérifiées sur npm et Context7). ESLint 9 au lieu de 10 (Node local 22.14).
+- 2026-12-21 — Point d'entrée Vercel `src/app.ts` (Express sans configuration), serveur local `src/local.ts`.
+- 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
+- 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 
 ## Questions ouvertes
 
-- Versions exactes d'Express 5, zod et Mongoose à confirmer sur Context7 au début de la phase 1.
-- Express 5 tourne-t-il tel quel sur Vercel avec `@vercel/node`, ou faut-il adapter le point d'entrée ? À vérifier au début de la phase 1.
+- Aucune pour l'instant.
