@@ -16,10 +16,10 @@ export function toMastery(riotMastery: RiotMastery): Mastery {
   };
 }
 
-/** Top 3 champions from the database when less than 1 h old, otherwise from Riot. */
-export async function getMasteries(puuid: string, now = Date.now()): Promise<Masteries> {
+/** Top 3 champions from the database when less than 1 h old (`maxAgeMs` shortens it), otherwise from Riot. */
+export async function getMasteries(puuid: string, now = Date.now(), maxAgeMs = MASTERIES_CACHE_MS): Promise<Masteries> {
   const cached = await repository.find(puuid);
-  if (cached && isFresh(cached.updatedAt, MASTERIES_CACHE_MS, now)) return cached;
+  if (cached && isFresh(cached.updatedAt, maxAgeMs, now)) return cached;
 
   const top = await orNotFound(
     riot.get<RiotMastery[]>(

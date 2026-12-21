@@ -109,9 +109,14 @@ async function withLpChanges(puuid: string, matches: Match[]): Promise<MatchList
 }
 
 /** The last match IDs of a queue filter: cached 5 min, else from Riot. */
-async function getMatchIds(puuid: string, queue: QueueFilter, now: number): Promise<{ matchIds: string[]; updatedAt: Date }> {
+async function getMatchIds(
+  puuid: string,
+  queue: QueueFilter,
+  now: number,
+  maxAgeMs: number,
+): Promise<{ matchIds: string[]; updatedAt: Date }> {
   const cached = await repository.findList(puuid, queue);
-  if (cached && isFresh(cached.updatedAt, MATCH_LIST_CACHE_MS, now)) return cached;
+  if (cached && isFresh(cached.updatedAt, maxAgeMs, now)) return cached;
 
   const queueParam = queue === "all" ? "" : `&queue=${QUEUE_IDS[queue]}`;
   const matchIds = await orNotFound(
@@ -130,13 +135,14 @@ export async function getMatchList(puuid: string, queue: QueueFilter, now = Date
   return { matches: await withLpChanges(puuid, matches), updatedAt };
 }
 
-/** The same last 20 matches without LP changes, for the views computed from them. */
+/** The same last 20 matches without LP changes, for the views computed from them (`maxAgeMs` shortens the list cache). */
 export async function getMatches(
   puuid: string,
   queue: QueueFilter,
   now = Date.now(),
+  maxAgeMs = MATCH_LIST_CACHE_MS,
 ): Promise<{ matches: Match[]; updatedAt: Date }> {
-  const { matchIds, updatedAt } = await getMatchIds(puuid, queue, now);
+  const { matchIds, updatedAt } = await getMatchIds(puuid, queue, now, maxAgeMs);
   return { matches: await loadMatches(matchIds), updatedAt };
 }
 

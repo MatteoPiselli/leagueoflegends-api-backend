@@ -32,11 +32,11 @@ function toRanked({ entries, updatedAt }: repository.StoredRanked): Ranked {
 
 /**
  * Ranked state from the database when it is less than 10 min old, otherwise
- * from Riot. Every Riot fetch also records an LP reading.
+ * from Riot (`maxAgeMs` shortens the cache). Every Riot fetch also records an LP reading.
  */
-export async function getRanked(puuid: string, now = Date.now()): Promise<Ranked> {
+export async function getRanked(puuid: string, now = Date.now(), maxAgeMs = RANKED_CACHE_MS): Promise<Ranked> {
   const cached = await repository.find(puuid);
-  if (cached && isFresh(cached.updatedAt, RANKED_CACHE_MS, now)) return toRanked(cached);
+  if (cached && isFresh(cached.updatedAt, maxAgeMs, now)) return toRanked(cached);
 
   const riotEntries = await orNotFound(
     riot.get<RiotLeagueEntry[]>("platform", riotPath`/lol/league/v4/entries/by-puuid/${puuid}`),

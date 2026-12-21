@@ -11,6 +11,7 @@ import { esportRouter } from "./modules/esport/esport.routes";
 import { matchesRouter, playerMatchesRouter } from "./modules/matches/matches.routes";
 import { masteriesRouter } from "./modules/masteries/masteries.routes";
 import { profileInsightsRouter } from "./modules/profile-insights/profile-insights.routes";
+import { refreshRouter } from "./modules/refresh/refresh.routes";
 import { rankedRouter } from "./modules/ranked/ranked.routes";
 import { summonerRouter } from "./modules/summoner/summoner.routes";
 
@@ -36,7 +37,7 @@ export function configureApp(app: Express, options: AppOptions = {}): Express {
 
   // Every route below needs MongoDB; /api/health stays up without it.
   app.use(ensureDb);
-  app.use("/api/summoners", summonerRouter, rankedRouter, masteriesRouter, playerMatchesRouter, championStatsRouter, profileInsightsRouter);
+  app.use("/api/summoners", summonerRouter, rankedRouter, masteriesRouter, playerMatchesRouter, championStatsRouter, profileInsightsRouter, refreshRouter);
   app.use("/api/matches", matchesRouter);
   app.use("/api/esport", esportRouter);
   app.use("/internal/access", accessRouter);

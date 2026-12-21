@@ -35,10 +35,10 @@ export async function getByRiotId(gameName: string, tagLine: string, now = Date.
   return save(account, await fetchProfile(account.puuid));
 }
 
-/** Player by PUUID, with the same 24 h cache. */
-export async function getByPuuid(puuid: string, now = Date.now()): Promise<Summoner> {
+/** Player by PUUID, with the same 24 h cache (`maxAgeMs` shortens it, for « Mettre à jour »). */
+export async function getByPuuid(puuid: string, now = Date.now(), maxAgeMs = SUMMONER_CACHE_MS): Promise<Summoner> {
   const cached = await repository.findByPuuid(puuid);
-  if (cached && isFresh(cached.updatedAt, SUMMONER_CACHE_MS, now)) return cached;
+  if (cached && isFresh(cached.updatedAt, maxAgeMs, now)) return cached;
 
   // The PUUID is known: both Riot calls can leave together.
   const [account, profile] = await Promise.all([
