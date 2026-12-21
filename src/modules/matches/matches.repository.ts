@@ -1,0 +1,93 @@
+import { type MatchDoc, MatchListModel, type MatchListDoc, MatchModel } from "./matches.model";
+import type { PlayedMatch } from "./lp-change";
+import type { Match, Participant, QueueFilter } from "./matches.types";
+
+function toParticipant(p: MatchDoc["participants"][number]): Participant {
+  return {
+    puuid: p.puuid,
+    gameName: p.gameName,
+    tagLine: p.tagLine,
+    championId: p.championId,
+    championName: p.championName,
+    champLevel: p.champLevel,
+    teamId: p.teamId,
+    position: p.position,
+    win: p.win,
+    kills: p.kills,
+    deaths: p.deaths,
+    assists: p.assists,
+    cs: p.cs,
+    gold: p.gold,
+    damageToChampions: p.damageToChampions,
+    visionScore: p.visionScore,
+    items: [...p.items],
+    summonerSpells: [p.summonerSpells[0] ?? 0, p.summonerSpells[1] ?? 0],
+    keystone: p.keystone,
+    secondaryStyle: p.secondaryStyle,
+  };
+}
+
+function toMatch(doc: MatchDoc): Match {
+  return {
+    matchId: doc.matchId,
+    queueId: doc.queueId,
+    gameVersion: doc.gameVersion,
+    startedAt: doc.startedAt,
+    endedAt: doc.endedAt,
+    durationSeconds: doc.durationSeconds,
+    remake: doc.remake,
+    participants: doc.participants.map(toParticipant),
+  };
+}
+
+export async function findList(puuid: string, queue: QueueFilter): Promise<{ matchIds: string[]; updatedAt: Date } | null> {
+  const doc = await MatchListModel.findOne({ puuid, queue }).lean<MatchListDoc>().exec();
+  return doc && { matchIds: [...doc.matchIds], updatedAt: doc.updatedAt };
+}
+
+export async function saveList(puuid: string, queue: QueueFilter, matchIds: string[]): Promise<Date> {
+  const doc = await MatchListModel.findOneAndUpdate(
+    { puuid, queue },
+    { $set: { matchIds } },
+    { upsert: true, returnDocument: "after" },
+  )
+    .lean<MatchListDoc>()
+    .orFail()
+    .exec();
+  return doc.updatedAt;
+}
+
+export async function findMatches(matchIds: string[]): Promise<Match[]> {
+  const docs = await MatchModel.find({ matchId: { $in: matchIds } }).lean<MatchDoc[]>().exec();
+  return docs.map(toMatch);
+}
+
+export async function findMatch(matchId: string): Promise<Match | null> {
+  const doc = await MatchModel.findOne({ matchId }).lean<MatchDoc>().exec();
+  return doc && toMatch(doc);
+}
+
+/** Stores matches that are not stored yet; safe when two requests race. */
+export async function insertMatches(matches: Match[]): Promise<void> {
+  if (matches.length === 0) return;
+  await MatchModel.bulkWrite(
+    matches.map((match) => ({
+      updateOne: { filter: { matchId: match.matchId }, update: { $setOnInsert: match }, upsert: true },
+    })),
+    { ordered: false },
+  );
+}
+
+/**
+ * The player's stored matches of one queue that ended in [from, to]: what
+ * the LP rule calls "known". Remakes are kept: they make a window ambiguous.
+ */
+export async function findPlayed(puuid: string, queueId: number, from: Date, to: Date): Promise<PlayedMatch[]> {
+  const docs = await MatchModel.find(
+    { "participants.puuid": puuid, queueId, endedAt: { $gte: from, $lte: to } },
+    { matchId: 1, endedAt: 1, participants: { $elemMatch: { puuid } } },
+  )
+    .lean<Pick<MatchDoc, "matchId" | "endedAt" | "participants">[]>()
+    .exec();
+  return docs.map((doc) => ({ matchId: doc.matchId, endedAt: doc.endedAt, win: doc.participants[0]?.win ?? false }));
+}

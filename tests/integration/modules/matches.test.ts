@@ -1,0 +1,128 @@
+import { AppError } from "../../../src/lib/errors";
+import { createApp } from "../../../src/create-app";
+import { MatchListModel, MatchModel } from "../../../src/modules/matches/matches.model";
+import { LpSnapshotModel } from "../../../src/modules/ranked/ranked.model";
+import { asNext } from "../../helpers/http";
+import { useTestDatabase } from "../../helpers/mongo";
+import { mockRiot } from "../../helpers/riot";
+import { riotMatch } from "../../helpers/riot-match";
+
+useTestDatabase();
+
+const PUUID = "p".repeat(78);
+const T0 = Date.UTC(2026, 11, 21, 12);
+const min = (n: number) => T0 + n * 60_000;
+const idsPath = (queue = "") => `/lol/match/v5/matches/by-puuid/${PUUID}/ids?start=0&count=20${queue}`;
+const matchPath = (id: string) => `/lol/match/v5/matches/${id}`;
+
+describe("GET /api/summoners/:puuid/matches", () => {
+  it("lists the last matches, newest first, and stores each match once", async () => {
+    const get = mockRiot({
+      [idsPath()]: ["EUW1_2", "EUW1_1"],
+      [matchPath("EUW1_2")]: riotMatch("EUW1_2", PUUID, { endedAt: min(60) }),
+      [matchPath("EUW1_1")]: riotMatch("EUW1_1", PUUID, { endedAt: min(0) }),
+    });
+    const app = asNext(createApp());
+
+    const res = await app.get(`/api/summoners/${PUUID}/matches`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.matches.map((m: { matchId: string }) => m.matchId)).toEqual(["EUW1_2", "EUW1_1"]);
+    expect(res.body.data.matches[0].participants).toHaveLength(10);
+    expect(res.body.data.matches[0]).not.toHaveProperty("_id");
+    expect(get).toHaveBeenCalledTimes(3);
+
+    // Within 5 min: neither the list nor the matches go back to Riot.
+    await app.get(`/api/summoners/${PUUID}/matches`);
+    expect(get).toHaveBeenCalledTimes(3);
+    await expect(MatchModel.countDocuments()).resolves.toBe(2);
+  });
+
+  it("only fetches the matches it does not have yet", async () => {
+    mockRiot({
+      [idsPath()]: ["EUW1_1"],
+      [matchPath("EUW1_1")]: riotMatch("EUW1_1", PUUID),
+    });
+    const app = asNext(createApp());
+    await app.get(`/api/summoners/${PUUID}/matches`);
+    await MatchListModel.updateMany({}, { $set: { updatedAt: new Date(0) } }, { timestamps: false });
+
+    const get = mockRiot({
+      [idsPath()]: ["EUW1_3", "EUW1_1"],
+      [matchPath("EUW1_3")]: riotMatch("EUW1_3", PUUID),
+    });
+    get.mockClear();
+    const res = await app.get(`/api/summoners/${PUUID}/matches`);
+    expect(res.body.data.matches).toHaveLength(2);
+    expect(get.mock.calls.map(([, path]) => path)).toEqual([idsPath(), matchPath("EUW1_3")]);
+  });
+
+  it("filters by queue and caches each filter apart", async () => {
+    const get = mockRiot({
+      [idsPath("&queue=440")]: ["EUW1_9"],
+      [matchPath("EUW1_9")]: riotMatch("EUW1_9", PUUID, { queueId: 440 }),
+    });
+    const res = await asNext(createApp()).get(`/api/summoners/${PUUID}/matches?queue=flex`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.matches[0].queueId).toBe(440);
+    expect(get.mock.calls[0]![1]).toBe(idsPath("&queue=440"));
+    await expect(MatchListModel.findOne({ puuid: PUUID, queue: "flex" })).resolves.not.toBeNull();
+  });
+
+  it("skips a listed match that Riot no longer serves", async () => {
+    mockRiot({ [idsPath()]: ["EUW1_2", "EUW1_1"], [matchPath("EUW1_1")]: riotMatch("EUW1_1", PUUID) });
+    const res = await asNext(createApp()).get(`/api/summoners/${PUUID}/matches`);
+    expect(res.body.data.matches.map((m: { matchId: string }) => m.matchId)).toEqual(["EUW1_1"]);
+  });
+
+  it("fails as a whole when Riot is busy", async () => {
+    mockRiot({ [idsPath()]: new AppError(503, "RIOT_RATE_LIMITED", "Riot API is busy, try again later") });
+    const res = await asNext(createApp()).get(`/api/summoners/${PUUID}/matches`);
+    expect(res.status).toBe(503);
+  });
+
+  it("adds the LP of a match only when the readings make it certain", async () => {
+    await LpSnapshotModel.insertMany([
+      { puuid: PUUID, queue: "solo", tier: "GOLD", division: "II", lp: 40, wins: 10, losses: 10, at: new Date(min(0)) },
+      { puuid: PUUID, queue: "solo", tier: "GOLD", division: "II", lp: 61, wins: 11, losses: 10, at: new Date(min(60)) },
+      // Two games between these two readings: no LP for EUW1_3 or EUW1_4.
+      { puuid: PUUID, queue: "solo", tier: "GOLD", division: "II", lp: 41, wins: 12, losses: 11, at: new Date(min(180)) },
+    ]);
+    mockRiot({
+      [idsPath()]: ["EUW1_4", "EUW1_3", "EUW1_2"],
+      [matchPath("EUW1_4")]: riotMatch("EUW1_4", PUUID, { endedAt: min(150), win: false }),
+      [matchPath("EUW1_3")]: riotMatch("EUW1_3", PUUID, { endedAt: min(110), win: true }),
+      [matchPath("EUW1_2")]: riotMatch("EUW1_2", PUUID, { endedAt: min(30), win: true }),
+    });
+
+    const res = await asNext(createApp()).get(`/api/summoners/${PUUID}/matches`);
+    const matches = res.body.data.matches as { matchId: string; lpChange?: number }[];
+    const lp = Object.fromEntries(matches.map((m) => [m.matchId, m.lpChange]));
+    expect(lp).toEqual({ EUW1_4: undefined, EUW1_3: undefined, EUW1_2: 21 });
+  });
+
+  it("answers 404 for an unknown PUUID and 400 for an unknown queue", async () => {
+    mockRiot({});
+    const app = asNext(createApp());
+    expect((await app.get(`/api/summoners/${PUUID}/matches`)).status).toBe(404);
+    expect((await app.get(`/api/summoners/${PUUID}/matches?queue=aram`)).status).toBe(400);
+  });
+});
+
+describe("GET /api/matches/:matchId", () => {
+  it("fetches a match once and then serves it from the database", async () => {
+    const get = mockRiot({ [matchPath("EUW1_5")]: riotMatch("EUW1_5", PUUID) });
+    const app = asNext(createApp());
+    expect((await app.get("/api/matches/EUW1_5")).body.data.matchId).toBe("EUW1_5");
+    expect((await app.get("/api/matches/EUW1_5")).status).toBe(200);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 404 for an unknown match and 400 for a malformed ID", async () => {
+    mockRiot({});
+    const app = asNext(createApp());
+    const missing = await app.get("/api/matches/EUW1_404");
+    expect(missing.status).toBe(404);
+    expect(missing.body.error.code).toBe("MATCH_NOT_FOUND");
+    expect((await app.get("/api/matches/KR_1")).status).toBe(400);
+  });
+});

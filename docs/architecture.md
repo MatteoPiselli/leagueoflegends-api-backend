@@ -117,6 +117,23 @@ Riot ne fournit ni historique de LP ni gain de LP par partie. Le backend enregis
 
 Le gain d'un match est calculé en comparant deux relevés consécutifs sur une échelle continue (les changements de division comptent). Il n'est renvoyé **que si une seule partie classée de cette file** sépare les deux relevés (`wins + losses` a augmenté de 1 et un seul match de la file dans l'intervalle). Sinon, le champ est absent et rien n'est affiché. Pas de courbe des LP.
 
+Règle exacte (`modules/matches/lp-change.ts`), pour chaque paire de relevés consécutifs d'une file :
+
+1. une seule partie comptée : soit `wins` +1 et `losses` inchangé, soit l'inverse ;
+2. un seul match connu en base de cette file pour ce joueur, terminé dans `[avant.at − 15 min, après.at]` (Riot met à jour le classement avec un peu de retard ; les remakes comptent, ils rendent la fenêtre ambiguë) ;
+3. le résultat de ce match correspond au compteur qui a bougé.
+
+Le gain vaut alors `position(après) − position(avant)`, avec `position = tier × 400 + division × 100 + lp` (Iron IV = 0) et `2800 + lp` pour Master, Grandmaster et Challenger. Un match qui remplit ces conditions pour deux paires n'a pas de gain. Les relevés lus remontent à 30 jours avant le plus ancien match de la liste.
+
+```mermaid
+flowchart LR
+  A[relevé avant] -->|wins+losses +1 ?| B{un seul match connu<br/>dans la fenêtre ?}
+  B -->|non| X[pas de lpChange]
+  B -->|oui| C{résultat = compteur<br/>qui a bougé ?}
+  C -->|non| X
+  C -->|oui| D[lpChange = position après − position avant]
+```
+
 ### Middlewares
 
 Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express.json` (10 ko) → `/api/health` → `ensureDb` → routes → `not-found` → `error-handler`. Le jeton est vérifié avant de lire le corps ou d'ouvrir la base.
@@ -167,6 +184,19 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - Un document par joueur avec le top 3 en tableau, remplacé en entier : un champion sorti du top ne reste pas en base. Cela remplace l'index `masteries { puuid, championId }` prévu au départ par `masteries.puuid` unique.
 - Le nom et l'image du champion viennent de Data Dragon côté Next, à partir de `championId`.
 
+### Module matches
+
+| Route | Rôle |
+|---|---|
+| `GET /api/summoners/:puuid/matches?queue=all\|solo\|flex\|normal` | 20 derniers matchs, du plus récent au plus ancien |
+| `GET /api/matches/:matchId` | un match (`EUW1_…`) |
+
+- La liste des identifiants (`match-v5 /by-puuid/{puuid}/ids`, europe) est mise en cache 5 min par joueur et par filtre (`match_lists`). Files : Solo/Duo 420, Flex 440, Normal 400 (draft).
+- Le détail d'un match est stocké pour toujours (`matches`, `matchId` unique) : seuls les matchs absents de la base sont demandés à Riot, en parallèle, dans la limite de la file du client Riot. L'écriture (`$setOnInsert`) supporte deux requêtes simultanées.
+- Chaque match garde les 10 participants avec les champs affichés (Riot ID, champion, rôle, KDA, CS, or, dégâts, vision, objets, sorts, rune principale, arbre secondaire) et un indicateur `remake`.
+- Chaque match Solo/Duo ou Flex de la liste reçoit `lpChange` quand il est certain (voir « LP par match »).
+- Un match listé que Riot ne sert plus est ignoré ; une autre erreur Riot fait échouer la requête. 404 `SUMMONER_NOT_FOUND` pour un PUUID inconnu, 404 `MATCH_NOT_FOUND` pour un match inconnu.
+
 ### Connexion MongoDB
 
 `lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING`. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
@@ -178,6 +208,8 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - `summoners.puuid` unique
 - `summoners { riotIdKey, updatedAt: -1 }` (non unique : un Riot ID peut changer de compte, le plus récent l'emporte)
 - `matches.matchId` unique
+- `matches { participants.puuid, queueId, endedAt: -1 }` (matchs d'un joueur : LP, stats par champion, résumé)
+- `match_lists { puuid, queue }` unique
 - `masteries.puuid` unique (un document par joueur, top 3 en tableau)
 - `rankeds.puuid` unique
 - `lp_snapshots { puuid, queue, at }`
@@ -201,6 +233,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 - 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
+- 2026-12-21 — Module matches : liste de 20 identifiants en cache 5 min par filtre, détail stocké pour toujours, LP par match selon la règle de `lp-change.ts` (fenêtre de 15 min avant le relevé, match ambigu sans gain).
 - 2026-12-21 — Module masteries : un document par joueur avec le top 3 en tableau, au lieu d'un document par champion ; index `masteries.puuid` unique.
 - 2026-12-21 — Module ranked : un document par joueur remplacé à chaque appel Riot, un relevé de LP par file classée à chaque appel ; files gardées : Solo/Duo et Flex.
 - 2026-12-21 — Module summoner : recherche insensible à la casse par `riotIdKey`, cache 24 h, route par PUUID en plus de la route par Riot ID.
@@ -209,4 +242,5 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 
 ## Questions ouvertes
 
+- Pagination de la liste des matchs (« voir plus ») : non prévue en V1, la liste s'arrête aux 20 derniers matchs.
 - File Riot partagée entre instances : faut-il un compteur commun (MongoDB) ou lire les en-têtes `X-App-Rate-Limit-Count` de Riot pour suivre le vrai budget ? À trancher si des 429 apparaissent en production ou avec une clé de production.
