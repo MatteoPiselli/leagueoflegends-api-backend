@@ -82,11 +82,13 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] Routes admin `GET`, `POST`, `DELETE /internal/access/entries`, réservées au propriétaire (`require-owner.ts`)
   - [x] E-mails normalisés, expiration 7 / 30 / 90 jours ou jamais, 409 sur doublon
   - [x] Tests unitaires (schémas, service) et d'intégration (check, admin, 401, 403, 400)
-- [ ] 13. « Mettre à jour » (`feat/p1-refresh`)
+- [x] 13. « Mettre à jour » (`feat/p1-refresh`) — [PR #15](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/15), CI et preview Vercel verts
   - [x] `POST /api/summoners/:puuid/refresh` : profil, classé, maîtrises et les quatre listes de matchs
   - [x] 2 min minimum par joueur : les caches ne comptent comme frais que 2 min pendant le rafraîchissement
   - [x] Tests d'intégration (appels Riot comptés, second clic sans appel, 404, 400)
 - [ ] 14. Nouveau `vercel.json` (`chore/p1-vercel`), preview Vercel de la branche
+  - [x] `vercel.json` minimal : `$schema` et région Paris (`cdg1`), sans `builds` ni `routes`
+  - [x] Test qui garde ces deux règles
 - [ ] 15. CI complète (`ci/p1-ci`) : couverture, vérification que chaque module a ses tests unitaires et d'intégration, README, bilan de phase 1
 
 ## Phase 3 — Bascule

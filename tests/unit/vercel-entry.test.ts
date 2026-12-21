@@ -15,3 +15,18 @@ describe("Vercel entry point", () => {
     expect(source).toMatch(/^export = app;$/m);
   });
 });
+
+describe("vercel.json", () => {
+  const config = JSON.parse(readFileSync(join(__dirname, "../../vercel.json"), "utf8")) as Record<string, unknown>;
+
+  // `builds` or `routes` would switch Vercel back to the legacy mode and skip
+  // the Express detection the entry point relies on.
+  it("keeps the zero-config Express detection", () => {
+    expect(config).not.toHaveProperty("builds");
+    expect(config).not.toHaveProperty("routes");
+  });
+
+  it("runs the functions in Paris, next to Riot EUW", () => {
+    expect(config.regions).toEqual(["cdg1"]);
+  });
+});
