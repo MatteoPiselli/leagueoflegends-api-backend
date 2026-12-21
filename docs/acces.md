@@ -38,7 +38,7 @@ sequenceDiagram
 
 ## Liste d'accès
 
-Collection MongoDB `access_entries` : `{ type: "discord" | "email", identifier, label, addedAt, expiresAt? }`, index unique `{ type, identifier }`.
+Collection MongoDB `access_entries` : `{ type: "discord" | "email", identifier, label, username?, avatarUrl?, addedAt, expiresAt? }`, index unique `{ type, identifier }`.
 
 Page d'admin réservée au propriétaire : demandes en attente, liste, retrait. Une entrée expirée bloque la connexion et coupe les sessions au prochain contrôle.
 
@@ -51,11 +51,14 @@ Collection MongoDB `access_requests` : `{ identifier, username, avatarUrl?, requ
 - L'identifiant Discord reste la clé de l'accès. Le nom d'utilisateur peut changer ou être repris par quelqu'un d'autre : il n'est qu'un libellé.
 - `username` est le `username` du profil Discord, unique à un instant donné. Jamais le nom d'affichage (`global_name`), que n'importe qui peut choisir : sinon quelqu'un pourrait copier le nom et l'avatar d'un ami et se faire accepter à sa place.
 - Une seule demande par compte : se reconnecter met à jour le nom, l'avatar et la date de la demande existante.
-- Accepter crée l'entrée (`label` = nom d'utilisateur), ou renouvelle celle qui existe déjà quand l'accès avait expiré (nouvelle expiration, nouveau libellé), puis supprime la demande. Refuser supprime la demande ; la personne peut en refaire une en se reconnectant.
+- Accepter crée l'entrée (`label` = nom d'utilisateur), ou renouvelle celle qui existe déjà quand l'accès avait expiré (nouvelle expiration, nouveau libellé, date d'ajout conservée), puis supprime la demande. Refuser supprime la demande ; la personne peut en refaire une en se reconnectant.
 - Pas de notification : le propriétaire voit les demandes en ouvrant `/admin`.
 - N'importe quel compte Discord peut déposer une demande : le nombre de demandes en attente est plafonné à 50. Au-delà, une nouvelle demande n'est pas enregistrée et la réponse le dit (`queued: false`), pour que l'écran ne prétende pas qu'elle est envoyée ; `/admin` signale que la file est pleine. Le plafond ne bloque pas la mise à jour d'une demande existante.
-- Valeurs validées à l'entrée, parce qu'elles sont affichées dans `/admin` : `identifier` de 17 à 20 chiffres, `username` de 80 caractères au plus, `avatarUrl` en `https://cdn.discordapp.com/` seulement.
-- Les entrées garderont aussi `username` et `avatarUrl` (champs à ajouter à `access_entries` et à la réponse de `GET /entries`). Next les envoie dans le corps de `POST /check` à la connexion seulement, pas aux contrôles de session.
+- Le plafond se vérifie en comptant puis en insérant : deux nouveaux comptes au même instant peuvent le dépasser d'une demande, sans conséquence.
+- Un compte qui a déjà accès (propriétaire ou entrée en cours de validité) ne peut pas déposer de demande : 409 `ACCESS_ALREADY_GRANTED`. Ce 409 peut arriver sans erreur, si le propriétaire accepte entre le contrôle et le dépôt : Next le traite comme « accès accordé, reconnecte-toi », pas comme une panne.
+- Valeurs validées à l'entrée, parce qu'elles sont affichées dans `/admin` : `identifier` de 17 à 20 chiffres, `username` de 80 caractères au plus, sans caractère invisible ni de changement de sens d'écriture, `avatarUrl` limité à un avatar Discord (`https://cdn.discordapp.com/avatars/<id>/…` ou `/embed/avatars/…`, pas d'autre paramètre que `?size=`).
+- Ajouter à la main (`POST /entries`) un compte Discord qui avait une demande en attente supprime cette demande.
+- Les entrées gardent aussi `username` et `avatarUrl`, `null` pour une entrée ajoutée à la main, jusqu'à la première connexion. Next les envoie dans le corps de `POST /check` à la connexion seulement, pas aux contrôles de session ; le backend ne les enregistre que pour un invité dont l'accès est valide.
 
 ### Routes backend
 
@@ -63,17 +66,17 @@ Toutes sous `/internal/access`, derrière `X-Internal-Token` comme le reste.
 
 | Route | Qui | Corps / réponse |
 |---|---|---|
-| `POST /check` | Auth.js, à chaque connexion et à chaque contrôle de session (toutes les 2 minutes au plus) | corps `{ type: "discord" \| "email", identifier }` → `{ allowed, owner, expiresAt }` |
-| `GET /entries` | propriétaire | `[{ id, type, identifier, label, addedAt, expiresAt, expired }]`, le plus récent d'abord |
+| `POST /check` | Auth.js, à chaque connexion et à chaque contrôle de session (toutes les 2 minutes au plus) | corps `{ type: "discord" \| "email", identifier }`, plus `username` et `avatarUrl?` à la connexion Discord → `{ allowed, owner, expiresAt }` |
+| `GET /entries` | propriétaire | `[{ id, type, identifier, label, username, avatarUrl, addedAt, expiresAt, expired }]`, le plus récent d'abord |
 | `POST /entries` | propriétaire | corps `{ type, identifier, label, expiresInDays: 7 \| 30 \| 90 \| null }` → 201 avec l'entrée ; 409 `ACCESS_ENTRY_EXISTS` si déjà présente |
 | `DELETE /entries/:id` | propriétaire | 204 ; 404 `ACCESS_ENTRY_NOT_FOUND` |
 
-Routes des demandes d'accès, à écrire avant la tâche 4 du frontend (les formats peuvent bouger à l'implémentation) :
+Routes des demandes d'accès :
 
 | Route | Qui | Corps / réponse |
 |---|---|---|
-| `POST /requests` | Next, à la connexion d'un compte Discord non autorisé | corps `{ identifier, username, avatarUrl? }` → `{ queued }` |
-| `GET /requests` | propriétaire | `[{ id, identifier, username, avatarUrl, requestedAt }]`, la plus récente d'abord |
+| `POST /requests` | Next, à la connexion d'un compte Discord non autorisé | corps `{ identifier, username, avatarUrl? }` → `{ queued }` ; 409 `ACCESS_ALREADY_GRANTED` |
+| `GET /requests` | propriétaire | `{ requests: [{ id, identifier, username, avatarUrl, requestedAt }], full }`, la plus récente d'abord ; `full` quand la file est au plafond |
 | `POST /requests/:id/accept` | propriétaire | corps `{ expiresInDays: 7 \| 30 \| 90 \| null }` → 201 avec l'entrée ; 404 `ACCESS_REQUEST_NOT_FOUND` |
 | `DELETE /requests/:id` | propriétaire | 204 (refus) ; 404 `ACCESS_REQUEST_NOT_FOUND` |
 
@@ -118,6 +121,7 @@ Lien magique par e-mail pour les personnes sans Discord (recruteurs). Reporté l
 - 2026-12-21 — Connexion par Discord seul en V1 ; le lien magique par e-mail est reporté faute de domaine d'envoi. Remplace « Discord et lien magique par e-mail (Resend) ».
 - 2026-12-21 — Session de 30 jours, accès revérifié toutes les 2 minutes au plus.
 - 2026-12-21 — Demandes d'accès : le propriétaire accepte ou refuse dans `/admin` d'après le nom et l'avatar Discord ; l'identifiant reste la clé et n'est jamais affiché.
+- 2026-12-22 — Demandes d'accès écrites : `GET /requests` rend `{ requests, full }` ; un compte qui a déjà accès reçoit 409 ; le profil Discord d'une entrée n'est mis à jour qu'à la connexion d'un invité autorisé.
 
 ## Questions ouvertes
 

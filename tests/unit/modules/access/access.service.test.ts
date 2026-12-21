@@ -4,7 +4,10 @@ import type { AccessEntry } from "../../../../src/modules/access/access.types";
 
 jest.mock("../../../../src/modules/access/access.repository", () => ({
   find: jest.fn(),
-  add: jest.fn((entry: Omit<AccessEntry, "id" | "addedAt">) => Promise.resolve({ ...entry, id: "1", addedAt: new Date() })),
+  removeRequestOf: jest.fn(),
+  add: jest.fn((entry: Pick<AccessEntry, "type" | "identifier" | "label" | "expiresAt">) =>
+    Promise.resolve({ ...entry, id: "1", username: null, avatarUrl: null, addedAt: new Date() }),
+  ),
 }));
 
 const NOW = Date.UTC(2026, 11, 21, 12);
@@ -15,6 +18,8 @@ const entry = (expiresAt: Date | null): AccessEntry => ({
   type: "email",
   identifier: "a@b.co",
   label: "Recruteur",
+  username: null,
+  avatarUrl: null,
   addedAt: new Date(NOW - DAY),
   expiresAt,
 });
