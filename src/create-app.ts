@@ -5,6 +5,7 @@ import { errorHandler } from "./middlewares/error-handler";
 import { internalAuth } from "./middlewares/internal-auth";
 import { notFound } from "./middlewares/not-found";
 import { type Limits, rateLimits } from "./middlewares/rate-limit";
+import { matchesRouter, playerMatchesRouter } from "./modules/matches/matches.routes";
 import { masteriesRouter } from "./modules/masteries/masteries.routes";
 import { rankedRouter } from "./modules/ranked/ranked.routes";
 import { summonerRouter } from "./modules/summoner/summoner.routes";
@@ -31,7 +32,8 @@ export function configureApp(app: Express, options: AppOptions = {}): Express {
 
   // Every route below needs MongoDB; /api/health stays up without it.
   app.use(ensureDb);
-  app.use("/api/summoners", summonerRouter, rankedRouter, masteriesRouter);
+  app.use("/api/summoners", summonerRouter, rankedRouter, masteriesRouter, playerMatchesRouter);
+  app.use("/api/matches", matchesRouter);
 
   app.use(notFound);
   app.use(errorHandler);

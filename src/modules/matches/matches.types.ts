@@ -1,0 +1,97 @@
+/** Riot match-v5 `/matches/{matchId}`, only the fields we keep. */
+export interface RiotMatch {
+  metadata: { matchId: string };
+  info: {
+    gameCreation: number;
+    gameDuration: number;
+    gameEndTimestamp: number;
+    gameVersion: string;
+    queueId: number;
+    teams: { teamId: number; win: boolean }[];
+    participants: RiotParticipant[];
+  };
+}
+
+export interface RiotParticipant {
+  puuid: string;
+  riotIdGameName: string;
+  riotIdTagline: string;
+  championId: number;
+  championName: string;
+  champLevel: number;
+  teamId: number;
+  teamPosition: string;
+  win: boolean;
+  gameEndedInEarlySurrender: boolean;
+  kills: number;
+  deaths: number;
+  assists: number;
+  totalMinionsKilled: number;
+  neutralMinionsKilled: number;
+  goldEarned: number;
+  totalDamageDealtToChampions: number;
+  visionScore: number;
+  item0: number;
+  item1: number;
+  item2: number;
+  item3: number;
+  item4: number;
+  item5: number;
+  item6: number;
+  summoner1Id: number;
+  summoner2Id: number;
+  perks: { styles: { style: number; selections: { perk: number }[] }[] };
+}
+
+export interface Participant {
+  puuid: string;
+  gameName: string;
+  tagLine: string;
+  championId: number;
+  championName: string;
+  champLevel: number;
+  teamId: number;
+  /** TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY, or "" when Riot gives none. */
+  position: string;
+  win: boolean;
+  kills: number;
+  deaths: number;
+  assists: number;
+  /** Lane minions plus jungle monsters. */
+  cs: number;
+  gold: number;
+  damageToChampions: number;
+  visionScore: number;
+  /** item0 to item6; 0 is an empty slot. */
+  items: number[];
+  summonerSpells: [number, number];
+  keystone: number;
+  secondaryStyle: number;
+}
+
+/** A finished match as stored and returned: it never changes again. */
+export interface Match {
+  matchId: string;
+  queueId: number;
+  gameVersion: string;
+  startedAt: Date;
+  endedAt: Date;
+  durationSeconds: number;
+  /** Ended by an early surrender (remake): no win or loss counted. */
+  remake: boolean;
+  participants: Participant[];
+}
+
+/** Queue filter of the match list. */
+export const QUEUE_IDS = { solo: 420, flex: 440, normal: 400 } as const;
+export type QueueFilter = keyof typeof QUEUE_IDS | "all";
+
+/** A match in a player's list, with the LP it gave when it is certain. */
+export interface MatchListItem extends Match {
+  lpChange?: number;
+}
+
+export interface MatchList {
+  matches: MatchListItem[];
+  updatedAt: Date;
+}

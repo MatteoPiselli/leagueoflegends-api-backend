@@ -2,7 +2,7 @@ import { isFresh } from "../../lib/cache";
 import { playerNotFound } from "../../lib/errors";
 import { orNotFound, riot, riotPath } from "../../lib/riot/client";
 import * as repository from "./ranked.repository";
-import { QUEUES, type Ranked, type RankedEntry, type RiotLeagueEntry } from "./ranked.types";
+import { type Queue, QUEUES, type Ranked, type RankedEntry, type RiotLeagueEntry } from "./ranked.types";
 
 export const RANKED_CACHE_MS = 10 * 60 * 1000;
 
@@ -43,4 +43,9 @@ export async function getRanked(puuid: string, now = Date.now()): Promise<Ranked
     () => playerNotFound(),
   );
   return toRanked(await repository.save(puuid, toEntries(riotEntries), new Date(now)));
+}
+
+/** LP readings of one queue since `from`, oldest first: the matches module derives LP per match from them. */
+export function getLpReadings(puuid: string, queue: Queue, from: Date) {
+  return repository.findReadings(puuid, queue, from);
 }

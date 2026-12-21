@@ -1,5 +1,5 @@
 import { LpSnapshotModel, type RankedDoc, RankedModel } from "./ranked.model";
-import type { RankedEntry } from "./ranked.types";
+import type { Queue, RankedEntry } from "./ranked.types";
 
 export interface StoredRanked {
   entries: RankedEntry[];
@@ -39,4 +39,13 @@ export async function save(puuid: string, entries: RankedEntry[], at: Date): Pro
       ),
   ]);
   return toStored(doc);
+}
+
+/** LP readings of one queue taken at or after `from`, oldest first. */
+export async function findReadings(puuid: string, queue: Queue, from: Date) {
+  const docs = await LpSnapshotModel.find({ puuid, queue, at: { $gte: from } })
+    .sort({ at: 1 })
+    .lean()
+    .exec();
+  return docs.map(({ tier, division, lp, wins, losses, at }) => ({ tier, division, lp, wins, losses, at }));
 }
