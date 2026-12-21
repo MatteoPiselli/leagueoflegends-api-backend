@@ -66,11 +66,17 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] `GET /api/summoners/:puuid/champion-stats?queue=solo|flex|normal` : 20 derniers matchs de la file
   - [x] Parties, V/D, winrate, moyennes K/D/A, KDA, CS/min ; remakes exclus ; aucun appel Riot en plus
   - [x] Tests unitaires (calcul, arrondis) et d'intégration (file par défaut, filtre, 400)
-- [ ] 10. Module `profile-insights` (`feat/p1-profile-insights`)
+- [x] 10. Module `profile-insights` (`feat/p1-profile-insights`) — [PR #12](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/12), CI et preview Vercel verts
   - [x] `GET /api/summoners/:puuid/insights?queue=` : résumé avec série en cours, stats par rôle
   - [x] « Joué avec » (2 parties communes minimum, 5 au plus) et regroupement par jour (heure de Paris)
   - [x] Tests unitaires (série, rôles, coéquipiers, jours) et d'intégration
-- [ ] 11. Module `esport` (`feat/p1-esport`) : lolesports, cache 15 min, `getLive` 1 min, secours Leaguepedia dès la V1
+- [ ] 11. Module `esport` (`feat/p1-esport`)
+  - [x] `GET /api/esport/live` (1 min), `/:league/schedule` et `/:league/standings` (15 min)
+  - [x] lolesports (clé facultative `LOLESPORTS_API_KEY`, ajoutée à `.env.example`), Leaguepedia en secours pour le calendrier
+  - [x] Dernier résultat servi avec `stale: true`, sinon 503 `ESPORT_UNAVAILABLE` ; direct masqué au-delà de 15 min
+  - [x] Requête Leaguepedia vérifiée sur les vraies données (LEC 2026)
+  - [ ] Formats lolesports à vérifier sur la preview Vercel quand la clé y sera configurée (par Matteo)
+  - [x] Tests unitaires (conversions des deux sources) et d'intégration (cache, secours, stale, 503, 400)
 - [ ] 12. Module `access` (`feat/p1-access`) : liste d'accès, check interne, routes admin propriétaire
 - [ ] 13. « Mettre à jour » (`feat/p1-refresh`) : force le rafraîchissement, 2 min minimum par joueur
 - [ ] 14. Nouveau `vercel.json` (`chore/p1-vercel`), preview Vercel de la branche
