@@ -19,7 +19,7 @@ Branches empilées : chaque branche part de la précédente, chaque PR vise `ref
 
 Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.0, Jest 30 + ts-jest, Supertest 7, mongodb-memory-server 12, helmet 9, express-rate-limit 8, ESLint 10 + typescript-eslint, CommonJS.
 
-- [ ] 1. Squelette TypeScript (`feat/p1-squelette-ts`)
+- [x] 1. Squelette TypeScript (`feat/p1-squelette-ts`) — [PR #3](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/3), CI et preview Vercel verts
   - [x] Supprimer l'ancien code JS (`api/`, `controllers/`, `database/`, `routes/`, `services/`, `utils/`, `bin/`, `public/`, `app.js`, anciens tests) et ses dépendances (cors, cookie-parser, dotenv, morgan, debug, nodemon)
   - [x] `tsconfig.json`, `eslint.config.mjs`, `jest.config.js`, scripts `dev` / `build` / `typecheck` / `lint` / `test`
   - [x] `src/app.ts` (`export = app`, détecté par Vercel), `src/create-app.ts`, `src/local.ts` (écoute locale, `--env-file`), `src/config/env.ts` (zod)
@@ -27,7 +27,10 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] Helper de test `mongodb-memory-server`, cache du binaire MongoDB en CI
   - [x] `.env.example` : `ORIGIN` absent (plus de CORS), variables de `acces.md` utiles au backend
   - [x] CI : lint + typecheck + build + test ; ancien `vercel.json` (legacy, pointait vers `app.js`) supprimé, le nouveau arrive à la tâche 14
-- [ ] 2. `lib/db.ts` (`feat/p1-db`) : connexion mise en cache sur `globalThis`, middleware `ensureDb`, nouvelle base `summonerfinder`
+- [ ] 2. `lib/db.ts` (`feat/p1-db`)
+  - [x] Connexion mise en cache par instance (variable de module : suffit sur Vercel), échec oublié pour réessayer
+  - [x] Middleware `ensureDb` devant toutes les routes sauf `/api/health`, nouvelle base `summonerfinder`
+  - [x] Tests unitaires (cache, appels concurrents, nouvel essai, `ensureDb`) et d'intégration (vraie connexion)
 - [ ] 3. Middlewares (`feat/p1-middlewares`) : `internal-auth` (comparaison à temps constant), `error-handler` (`{ error: { code, message } }`), `not-found`, `validate` (zod sur params/query/body), `rate-limit`, helmet
 - [ ] 4. `lib/riot/client.ts` (`feat/p1-riot-client`) : `X-Riot-Token`, `euw1` / `europe`, segments encodés, file d'attente 20/s et 100/2 min, retry 429 selon `Retry-After` plafonné, délai max par appel
 - [ ] 5. Module `summoner` (`feat/p1-summoner`) : Riot ID `Nom#TAG`, cache 24 h, `puuid` unique
