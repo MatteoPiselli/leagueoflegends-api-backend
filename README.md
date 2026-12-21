@@ -106,7 +106,7 @@ leagueoflegends-api-backend/
 │   ├── connection.js      # MongoDB configuration
 │   └── models/            # Mongoose schemas
 ├── routes/                # Express route definitions
-├── tests/                 # Unit and integration tests
+├── tests/                 # Unit tests
 ├── utils/                 # Utilities (rate limiting, delay)
 └── app.js                 # Express configuration
 ```

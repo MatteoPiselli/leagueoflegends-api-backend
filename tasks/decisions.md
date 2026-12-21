@@ -1,0 +1,27 @@
+# Backend — décisions
+
+Journal des décisions backend et des décisions communes aux deux parties. Le détail de chaque conception vit dans `docs/`.
+
+## Contexte produit
+
+SummonerFinder : app **privée** de recherche d'un joueur League of Legends EUW par Riot ID (`Nom#TAG`). Elle affiche son profil, son classement, ses maîtrises, son historique de matchs et ses stats par champion, plus un bloc esport sur l'accueil. Clé Riot personnelle, accès sur invitation (amis via Discord, recruteurs via e-mail). Le backend interroge l'API Riot et lolesports, met en cache dans MongoDB, et ne répond qu'au serveur Next.
+
+## Journal
+
+| Date | Décision | Doc |
+|---|---|---|
+| 2026-12-21 | Refonte en phases : 0 socle, 1 backend, 2 frontend, 3 bascule et contrat d'API | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | Réécriture complète sur une branche `refonte` par dépôt, bascule unique vers `main` | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | Backend TypeScript, Express 5, organisé par domaine, reste sur Vercel | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | Nouvelle base MongoDB, l'ancienne supprimée après la bascule | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | EUW uniquement, dropdown de région supprimé | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | Durées de cache par ressource, « Mettre à jour » limité à 2 min | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | Stats champions sur les 20 derniers matchs | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | App privée, clé personnelle, pas de clé production | [acces.md](../docs/acces.md) |
+| 2026-12-21 | Auth.js : Discord + lien magique e-mail, liste d'accès MongoDB avec page d'admin | [acces.md](../docs/acces.md) |
+| 2026-12-21 | Backend protégé par `X-Internal-Token`, CORS désactivé | [acces.md](../docs/acces.md) |
+| 2026-12-21 | Pas de bloc méta (winrate/pickrate par patch) | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | Bloc esport (6 ligues) via lolesports, cache 15 min | [esport.md](../docs/esport.md) |
+| 2026-12-21 | Pas de courbe des LP ; LP par match seulement quand il est certain | [architecture.md](../docs/architecture.md) |
+| 2026-12-21 | Noms des dépôts inchangés, CLAUDE.md à corriger | — |
+| 2026-12-21 | L'app actuelle reste en ligne jusqu'à la bascule | — |
