@@ -103,6 +103,15 @@ Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.0, Jest 30 + ts-jest 29, Super
 
 « Mettre à jour » ignore ces durées, avec un délai minimum de 2 minutes par joueur.
 
+### Module refresh (« Mettre à jour »)
+
+`POST /api/summoners/:puuid/refresh` rafraîchit le profil, le classé (avec un relevé de LP), les maîtrises et les quatre listes de matchs (toutes, Solo/Duo, Flex, Normal). Réponse : `{ summoner, ranked, masteries }`, ce qu'affiche l'en-tête du profil ; le front recharge ensuite les autres vues, qui lisent le cache tout juste rempli.
+
+- Le délai de 2 minutes ne passe pas par un compteur à part : pendant le rafraîchissement, chaque cache n'est jugé frais que s'il a moins de 2 minutes. Un second clic dans ce délai répond avec les mêmes données sans appeler Riot, et sans erreur à gérer côté front.
+- Le profil est lu en premier : un PUUID inconnu s'arrête là (404 `SUMMONER_NOT_FOUND`).
+- La liste « toutes files » passe avant les trois autres, pour que les nouveaux matchs soient demandés une seule fois à Riot.
+- Au pire 8 appels Riot plus les nouveaux matchs, pour un joueur toutes les 2 minutes ; la file d'attente du client Riot absorbe le reste.
+
 ### Données dérivées
 
 Tout est calculé à partir des matchs déjà en base, sans appel Riot en plus :
@@ -254,6 +263,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 - 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
+- 2026-12-21 — « Mettre à jour » : chaque cache du joueur est frais 2 min seulement ; pas de 429, un second clic sert les mêmes données.
 - 2026-12-21 — Module access : voir [acces.md](acces.md) (contrôle en POST, admin propriétaire).
 - 2026-12-21 — Module esport : voir [esport.md](esport.md) (direct, calendrier, classement, cache dans `esport_cache`).
 - 2026-12-21 — Module profile-insights : une route pour résumé, rôles, « Joué avec » (2 parties communes minimum, 5 au plus) et jours (minuit heure de Paris).

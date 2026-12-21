@@ -77,12 +77,15 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] Requête Leaguepedia vérifiée sur les vraies données (LEC 2026)
   - [ ] Formats lolesports à vérifier sur la preview Vercel quand la clé y sera configurée (par Matteo)
   - [x] Tests unitaires (conversions des deux sources) et d'intégration (cache, secours, stale, 503, 400)
-- [ ] 12. Module `access` (`feat/p1-access`)
+- [x] 12. Module `access` (`feat/p1-access`) — [PR #14](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/14), CI et preview Vercel verts
   - [x] `POST /internal/access/check` : propriétaire, invitation en cours, expirée ou absente
   - [x] Routes admin `GET`, `POST`, `DELETE /internal/access/entries`, réservées au propriétaire (`require-owner.ts`)
   - [x] E-mails normalisés, expiration 7 / 30 / 90 jours ou jamais, 409 sur doublon
   - [x] Tests unitaires (schémas, service) et d'intégration (check, admin, 401, 403, 400)
-- [ ] 13. « Mettre à jour » (`feat/p1-refresh`) : force le rafraîchissement, 2 min minimum par joueur
+- [ ] 13. « Mettre à jour » (`feat/p1-refresh`)
+  - [x] `POST /api/summoners/:puuid/refresh` : profil, classé, maîtrises et les quatre listes de matchs
+  - [x] 2 min minimum par joueur : les caches ne comptent comme frais que 2 min pendant le rafraîchissement
+  - [x] Tests d'intégration (appels Riot comptés, second clic sans appel, 404, 400)
 - [ ] 14. Nouveau `vercel.json` (`chore/p1-vercel`), preview Vercel de la branche
 - [ ] 15. CI complète (`ci/p1-ci`) : couverture, vérification que chaque module a ses tests unitaires et d'intégration, README, bilan de phase 1
 
