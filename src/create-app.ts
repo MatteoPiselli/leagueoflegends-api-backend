@@ -5,6 +5,7 @@ import { errorHandler } from "./middlewares/error-handler";
 import { internalAuth } from "./middlewares/internal-auth";
 import { notFound } from "./middlewares/not-found";
 import { type Limits, rateLimits } from "./middlewares/rate-limit";
+import { summonerRouter } from "./modules/summoner/summoner.routes";
 
 export interface AppOptions {
   limits?: Limits;
@@ -28,6 +29,7 @@ export function configureApp(app: Express, options: AppOptions = {}): Express {
 
   // Every route below needs MongoDB; /api/health stays up without it.
   app.use(ensureDb);
+  app.use("/api/summoners", summonerRouter);
 
   app.use(notFound);
   app.use(errorHandler);
