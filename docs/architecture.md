@@ -47,6 +47,7 @@ src/
     esport/                 # lolesports.ts, leaguepedia.ts (secours), http.ts, types.ts
   middlewares/
     internal-auth.ts        # header X-Internal-Token obligatoire
+    require-owner.ts        # routes d'admin : X-User-Id = discord:<OWNER_DISCORD_ID>
     error-handler.ts · not-found.ts · validate.ts · rate-limit.ts
   modules/
     summoner/ ranked/ matches/ masteries/ champion-stats/ profile-insights/ esport/ access/
@@ -253,6 +254,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 - 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
+- 2026-12-21 — Module access : voir [acces.md](acces.md) (contrôle en POST, admin propriétaire).
 - 2026-12-21 — Module esport : voir [esport.md](esport.md) (direct, calendrier, classement, cache dans `esport_cache`).
 - 2026-12-21 — Module profile-insights : une route pour résumé, rôles, « Joué avec » (2 parties communes minimum, 5 au plus) et jours (minuit heure de Paris).
 - 2026-12-21 — Module champion-stats : 20 derniers matchs de la file choisie (Solo/Duo par défaut, pas de filtre « toutes »), remakes exclus, KDA `null` sans mort.

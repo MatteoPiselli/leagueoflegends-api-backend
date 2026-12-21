@@ -31,7 +31,7 @@ sequenceDiagram
   U->>N: Continuer avec Discord / recevoir un lien
   N->>P: OAuth ou envoi du lien
   P-->>N: identité confirmée (id Discord ou e-mail)
-  N->>B: GET /internal/access/check (X-Internal-Token)
+  N->>B: POST /internal/access/check (X-Internal-Token)
   B-->>N: autorisé ? (liste + expiration)
   N-->>U: session ouverte, ou refus « accès sur invitation »
 ```
@@ -41,6 +41,23 @@ sequenceDiagram
 Collection MongoDB `access_entries` : `{ type: "discord" | "email", identifier, label, addedAt, expiresAt? }`, index unique `{ type, identifier }`.
 
 Page d'admin réservée au propriétaire : liste, ajout (type, identifiant, expiration 7 / 30 / 90 jours ou jamais), retrait. Une entrée expirée bloque la connexion et coupe les sessions au prochain contrôle.
+
+### Routes backend
+
+Toutes sous `/internal/access`, derrière `X-Internal-Token` comme le reste.
+
+| Route | Qui | Corps / réponse |
+|---|---|---|
+| `POST /check` | Auth.js, à chaque connexion et à chaque contrôle de session | corps `{ type: "discord" \| "email", identifier }` → `{ allowed, owner, expiresAt }` |
+| `GET /entries` | propriétaire | `[{ id, type, identifier, label, addedAt, expiresAt, expired }]`, le plus récent d'abord |
+| `POST /entries` | propriétaire | corps `{ type, identifier, label, expiresInDays: 7 \| 30 \| 90 \| null }` → 201 avec l'entrée ; 409 `ACCESS_ENTRY_EXISTS` si déjà présente |
+| `DELETE /entries/:id` | propriétaire | 204 ; 404 `ACCESS_ENTRY_NOT_FOUND` |
+
+- Le contrôle passe en `POST` (et non `GET`) pour que l'e-mail voyage dans le corps et jamais dans une URL, qui finit souvent dans les logs.
+- Les e-mails sont enregistrés et comparés en minuscules, sans espaces autour. Un identifiant Discord fait 17 à 20 chiffres.
+- Le propriétaire est reconnu par `type: "discord"` et `OWNER_DISCORD_ID`, sans entrée dans la liste ; un e-mail égal à cet identifiant n'est pas le propriétaire.
+- Routes d'admin : `X-User-Id` doit valoir exactement `discord:<OWNER_DISCORD_ID>`, sinon 403 `FORBIDDEN`. Ce header n'est fiable que parce que seul Next, qui détient le jeton interne, peut appeler le backend.
+- Une entrée expirée reste dans la liste (`expired: true`) jusqu'à son retrait, pour que le propriétaire voie qui a eu accès.
 
 ## Protection du backend
 
@@ -67,6 +84,7 @@ Page d'admin réservée au propriétaire : liste, ajout (type, identifiant, expi
 - 2026-12-21 — Auth.js avec Discord et lien magique par e-mail (Resend).
 - 2026-12-21 — Liste d'accès dans MongoDB, page d'admin, expiration optionnelle.
 - 2026-12-21 — Backend appelé uniquement par le serveur Next avec `X-Internal-Token`, CORS désactivé.
+- 2026-12-21 — Contrôle d'accès en `POST /internal/access/check` (e-mail dans le corps, pas dans l'URL) ; admin réservé à `X-User-Id: discord:<OWNER_DISCORD_ID>` ; entrées expirées gardées et signalées.
 
 ## Questions ouvertes
 

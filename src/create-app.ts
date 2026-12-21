@@ -5,6 +5,7 @@ import { errorHandler } from "./middlewares/error-handler";
 import { internalAuth } from "./middlewares/internal-auth";
 import { notFound } from "./middlewares/not-found";
 import { type Limits, rateLimits } from "./middlewares/rate-limit";
+import { accessRouter } from "./modules/access/access.routes";
 import { championStatsRouter } from "./modules/champion-stats/champion-stats.routes";
 import { esportRouter } from "./modules/esport/esport.routes";
 import { matchesRouter, playerMatchesRouter } from "./modules/matches/matches.routes";
@@ -38,6 +39,7 @@ export function configureApp(app: Express, options: AppOptions = {}): Express {
   app.use("/api/summoners", summonerRouter, rankedRouter, masteriesRouter, playerMatchesRouter, championStatsRouter, profileInsightsRouter);
   app.use("/api/matches", matchesRouter);
   app.use("/api/esport", esportRouter);
+  app.use("/internal/access", accessRouter);
 
   app.use(notFound);
   app.use(errorHandler);
