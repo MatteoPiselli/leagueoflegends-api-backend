@@ -100,7 +100,7 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
 
 Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md), section « Demandes d'accès ».
 
-- [ ] Demandes d'accès, avant la tâche 4 du frontend : collection `access_requests`, routes `POST /internal/access/requests`, `GET /requests`, `POST /requests/:id/accept`, `DELETE /requests/:id`, `username` et `avatarUrl` sur les entrées (envoyés par `POST /check` à la connexion), accepter renouvelle une entrée expirée, plafond de 50 demandes en attente avec `queued`, validation des valeurs affichées, tests unitaires et d'intégration
+- [x] Demandes d'accès, avant la tâche 4 du frontend : collection `access_requests`, routes `POST /internal/access/requests`, `GET /requests`, `POST /requests/:id/accept`, `DELETE /requests/:id`, `username` et `avatarUrl` sur les entrées (envoyés par `POST /check` à la connexion), accepter renouvelle une entrée expirée, plafond de 50 demandes en attente avec `queued`, validation des valeurs affichées, tests unitaires et d'intégration — [#19](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/19)
 
 ## Phase 3 — Bascule
 
