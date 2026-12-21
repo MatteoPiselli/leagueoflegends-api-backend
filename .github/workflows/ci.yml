@@ -48,5 +48,7 @@ jobs:
       - name: Build
         run: yarn build
 
-      - name: Run tests
-        run: yarn test
+      # Fails under the thresholds of jest.config.js. tests/unit/module-tests.test.ts
+      # also checks that every module has unit and integration tests.
+      - name: Run tests with coverage
+        run: yarn test:coverage
