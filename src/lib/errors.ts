@@ -13,3 +13,7 @@ export class AppError extends Error {
     this.name = "AppError";
   }
 }
+
+/** 404 shared by every player route: Riot knows no such player on EUW. */
+export const playerNotFound = (message = "No EUW player with this PUUID") =>
+  new AppError(404, "SUMMONER_NOT_FOUND", message);

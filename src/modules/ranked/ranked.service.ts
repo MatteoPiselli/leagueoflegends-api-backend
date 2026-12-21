@@ -1,12 +1,10 @@
 import { isFresh } from "../../lib/cache";
-import { AppError } from "../../lib/errors";
+import { playerNotFound } from "../../lib/errors";
 import { orNotFound, riot, riotPath } from "../../lib/riot/client";
 import * as repository from "./ranked.repository";
 import { QUEUES, type Ranked, type RankedEntry, type RiotLeagueEntry } from "./ranked.types";
 
 export const RANKED_CACHE_MS = 10 * 60 * 1000;
-
-const notFound = () => new AppError(404, "SUMMONER_NOT_FOUND", "No EUW player with this PUUID");
 
 /** Keeps Solo/Duo and Flex; other queues (Arena, TFT...) are not shown. */
 export function toEntries(riotEntries: RiotLeagueEntry[]): RankedEntry[] {
@@ -42,7 +40,7 @@ export async function getRanked(puuid: string, now = Date.now()): Promise<Ranked
 
   const riotEntries = await orNotFound(
     riot.get<RiotLeagueEntry[]>("platform", riotPath`/lol/league/v4/entries/by-puuid/${puuid}`),
-    notFound,
+    () => playerNotFound(),
   );
   return toRanked(await repository.save(puuid, toEntries(riotEntries), new Date(now)));
 }
