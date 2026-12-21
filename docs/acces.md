@@ -47,7 +47,8 @@ Page d'admin réservée au propriétaire : liste, ajout (type, identifiant, expi
 - Header `X-Internal-Token` obligatoire (secret partagé entre Next et Express, variable `INTERNAL_API_TOKEN`) ; sans lui, 401.
 - CORS désactivé : le navigateur n'appelle jamais le backend.
 - Les routes d'admin de la liste demandent en plus l'identité de l'appelant (transmise par Next) et vérifient que c'est le propriétaire.
-- Rate limit entrant conservé (protection de la clé Riot même en cas de fuite du secret).
+- Next transmet l'identifiant de l'utilisateur connecté dans `X-User-Id` (par exemple `discord:<id>` ou `email:<adresse>`) ; le backend s'en sert comme clé de limite.
+- Rate limit entrant conservé (protection de la clé Riot même en cas de fuite du secret) : 60 requêtes par minute et par utilisateur, 300 par instance.
 
 ## Variables d'environnement
 

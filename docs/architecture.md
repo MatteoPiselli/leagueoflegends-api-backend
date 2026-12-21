@@ -117,6 +117,15 @@ Riot ne fournit ni historique de LP ni gain de LP par partie. Le backend enregis
 
 Le gain d'un match est calculé en comparant deux relevés consécutifs sur une échelle continue (les changements de division comptent). Il n'est renvoyé **que si une seule partie classée de cette file** sépare les deux relevés (`wins + losses` a augmenté de 1 et un seul match de la file dans l'intervalle). Sinon, le champ est absent et rien n'est affiché. Pas de courbe des LP.
 
+### Middlewares
+
+Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express.json` (10 ko) → `/api/health` → `ensureDb` → routes → `not-found` → `error-handler`. Le jeton est vérifié avant de lire le corps ou d'ouvrir la base.
+
+- **`internal-auth`** : `X-Internal-Token` comparé à `INTERNAL_API_TOKEN` par `timingSafeEqual` sur les empreintes SHA-256 (même longueur des deux côtés). Sinon 401 `UNAUTHORIZED`.
+- **`rate-limit`** : deux compteurs d'une minute en mémoire, donc par instance Vercel. 60 requêtes par appelant (clé `X-User-Id` transmis par Next, sinon l'IP, IPv6 regroupé en /56) et 300 pour toute l'instance, une limite qui tient même si le jeton fuit et que l'appelant change d'identité. Au-delà : 429 `RATE_LIMITED` avec `Retry-After`. `trust proxy` vaut 1 (le proxy de Vercel).
+- **`validate(schemas, handler)`** : parse `params`, `query` et `body` avec zod et passe l'entrée typée au contrôleur. Échec : 400 `VALIDATION_ERROR`, avec `details: [{ location, path, message }]`. Seules les valeurs parsées atteignent le contrôleur.
+- **`error-handler`** : `{ error: { code, message, details? } }`. Seuls les messages d'`AppError` partent au client ; les erreurs de body-parser deviennent `INVALID_JSON` (400) ou `PAYLOAD_TOO_LARGE` (413) ; tout le reste donne 500 `INTERNAL_ERROR` et part dans les logs.
+
 ### Connexion MongoDB
 
 `lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING`. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
@@ -148,6 +157,7 @@ Le gain d'un match est calculé en comparant deux relevés consécutifs sur une 
 - 2026-12-21 — Point d'entrée Vercel `src/app.ts` (Express sans configuration), serveur local `src/local.ts`.
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
+- 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
 - 2026-12-21 — Connexion MongoDB mise en cache par instance, base `summonerfinder`, `strictQuery` activé, validation zod contre l'injection d'opérateurs.
 
 ## Questions ouvertes

@@ -1,9 +1,25 @@
 import express, { type Express } from "express";
+import helmet from "helmet";
 import { ensureDb } from "./lib/db";
+import { errorHandler } from "./middlewares/error-handler";
+import { internalAuth } from "./middlewares/internal-auth";
+import { notFound } from "./middlewares/not-found";
+import { type Limits, rateLimits } from "./middlewares/rate-limit";
+
+export interface AppOptions {
+  limits?: Limits;
+}
 
 /** Adds middlewares and routes to an Express instance. */
-export function configureApp(app: Express): Express {
-  app.disable("x-powered-by");
+export function configureApp(app: Express, options: AppOptions = {}): Express {
+  // Vercel's edge is the single proxy in front of the function.
+  app.set("trust proxy", 1);
+  app.use(helmet());
+
+  // Order matters: reject unknown callers before parsing anything or
+  // touching the database.
+  app.use(internalAuth);
+  app.use(rateLimits(options.limits));
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (_req, res) => {
@@ -13,9 +29,11 @@ export function configureApp(app: Express): Express {
   // Every route below needs MongoDB; /api/health stays up without it.
   app.use(ensureDb);
 
+  app.use(notFound);
+  app.use(errorHandler);
   return app;
 }
 
-export function createApp(): Express {
-  return configureApp(express());
+export function createApp(options?: AppOptions): Express {
+  return configureApp(express(), options);
 }
