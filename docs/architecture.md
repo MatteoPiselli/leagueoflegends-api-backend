@@ -44,7 +44,7 @@ src/
   lib/
     db.ts                   # connexion Mongo mise en cache (serverless)
     riot/client.ts          # X-Riot-Token, EUW fixe (euw1 / europe), file d'attente, retry sur 429 (Retry-After)
-    esport/client.ts        # API lolesports, Leaguepedia en secours
+    esport/                 # lolesports.ts, leaguepedia.ts (secours), http.ts, types.ts
   middlewares/
     internal-auth.ts        # header X-Internal-Token obligatoire
     error-handler.ts · not-found.ts · validate.ts · rate-limit.ts
@@ -232,6 +232,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - `masteries.puuid` unique (un document par joueur, top 3 en tableau)
 - `rankeds.puuid` unique
 - `lp_snapshots { puuid, queue, at }`
+- `esport_cache.key` unique
 - `access_entries { type, identifier }` unique
 
 ## Décisions
@@ -252,6 +253,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
 - 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 - 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
+- 2026-12-21 — Module esport : voir [esport.md](esport.md) (direct, calendrier, classement, cache dans `esport_cache`).
 - 2026-12-21 — Module profile-insights : une route pour résumé, rôles, « Joué avec » (2 parties communes minimum, 5 au plus) et jours (minuit heure de Paris).
 - 2026-12-21 — Module champion-stats : 20 derniers matchs de la file choisie (Solo/Duo par défaut, pas de filtre « toutes »), remakes exclus, KDA `null` sans mort.
 - 2026-12-21 — Module matches : liste de 20 identifiants en cache 5 min par filtre, détail stocké pour toujours, LP par match selon la règle de `lp-change.ts` (fenêtre de 15 min avant le relevé, match ambigu sans gain).
