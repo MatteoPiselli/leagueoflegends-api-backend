@@ -85,6 +85,27 @@ describe("GET /api/esport/:league/schedule", () => {
     expect(res.body.data.results[0]).toMatchObject({ id: "LP_1", teams: [{ name: "G2 Esports", outcome: "win" }, {}] });
   });
 
+  it("adds the sigles and logos of Leaguepedia, and does without the logos when they fail", async () => {
+    jest.spyOn(lolesports, "isConfigured").mockReturnValue(false);
+    const cargoquery = [{ title: { ...leaguepediaAnswer.cargoquery[0]?.title, Short1: "G2", Image1: "G2 logo.png", Short2: "FNC", Image2: "FNC logo.png" } }];
+    const pages = { "1": { title: "File:G2 logo.png", imageinfo: [{ thumburl: "https://static.wikia.nocookie.net/g2.png" }] } };
+    mockFetch({ "action=cargoquery": { cargoquery }, "action=query": { query: { pages } } });
+
+    const res = await asNext(createApp()).get("/api/esport/lec/schedule");
+    expect(res.body.data.results[0].teams).toMatchObject([
+      { code: "G2", image: "https://static.wikia.nocookie.net/g2.png" },
+      { code: "FNC", image: null },
+    ]);
+
+    // A refusal of MediaWiki comes with status 200.
+    for (const [league, answer] of [["lck", 500], ["lcs", { error: { code: "ratelimited" } }]] as const) {
+      mockFetch({ "action=cargoquery": { cargoquery }, "action=query": answer });
+      const other = await asNext(createApp()).get(`/api/esport/${league}/schedule`);
+      expect(other.status).toBe(200);
+      expect(other.body.data.results[0].teams).toMatchObject([{ code: "G2", image: null }, { code: "FNC", image: null }]);
+    }
+  });
+
   it("goes straight to Leaguepedia without an lolesports key", async () => {
     jest.spyOn(lolesports, "isConfigured").mockReturnValue(false);
     const fetch = mockFetch({ "lol.fandom.com": leaguepediaAnswer });
@@ -113,7 +134,7 @@ describe("GET /api/esport/:league/schedule", () => {
   });
 
   it("refuses an unsupported league", async () => {
-    const res = await asNext(createApp()).get("/api/esport/lpl/schedule");
+    const res = await asNext(createApp()).get("/api/esport/lfl/schedule");
     expect(res.status).toBe(400);
   });
 });

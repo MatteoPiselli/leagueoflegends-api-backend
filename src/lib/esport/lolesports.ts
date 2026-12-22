@@ -35,8 +35,9 @@ function get<T>(operation: string, params: Record<string, string>): Promise<T> {
   return fetchJson<T>(SOURCE, `${BASE}/${operation}?${query.toString()}`, { "x-api-key": key });
 }
 
-// The slug of First Stand has not been read on real data: "first_stand", "first-stand" and
-// "firststand" are all taken for it.
+// The slugs of First Stand and of the Esports World Cup have not been read on real data:
+// "first_stand", "first-stand" and "firststand" are all taken for the first; the second is only
+// known as "ewc", and comes from Leaguepedia when lolesports names it otherwise.
 const plain = (slug: string) => slug.toLowerCase().replace(/[^a-z0-9]/g, "");
 const LEAGUE_BY_SLUG = new Map<string, League>(LEAGUES.map((league) => [plain(league), league]));
 
