@@ -4,7 +4,7 @@ Journal des décisions backend et des décisions communes aux deux parties. Le d
 
 ## Contexte produit
 
-SummonerFinder : app **privée** de recherche d'un joueur League of Legends EUW par Riot ID (`Nom#TAG`). Elle affiche son profil, son classement, ses maîtrises, son historique de matchs et ses stats par champion, plus un bloc esport sur l'accueil. Clé Riot personnelle, accès sur invitation (par Discord en V1). Le backend interroge l'API Riot et lolesports, met en cache dans MongoDB, et ne répond qu'au serveur Next.
+SummonerFinder : app **privée** de recherche d'un joueur League of Legends EUW par Riot ID (`Nom#TAG`). Elle affiche son profil, son classement, ses maîtrises, son historique de matchs et ses stats par champion, plus un bloc esport sur l'accueil. Clé Riot personnelle, accès sur invitation (par Discord en V1). Le backend interroge l'API Riot et Leaguepedia, met en cache dans MongoDB, et ne répond qu'au serveur Next.
 
 ## Journal
 
@@ -33,3 +33,4 @@ SummonerFinder : app **privée** de recherche d'un joueur League of Legends EUW 
 | 2026-12-21 | Demandes d'accès acceptées ou refusées dans `/admin`, identifiant Discord jamais affiché | [acces.md](../docs/acces.md) |
 | 2026-12-21 | Session de 30 jours, accès revérifié toutes les 2 minutes au plus | [acces.md](../docs/acces.md) |
 | 2026-12-21 | « Regarder le stream » pointe vers lolesports.com | [esport.md](../docs/esport.md) |
+| 2026-12-22 | lolesports supprimé, Leaguepedia seule source esport ; plus de direct ni de classement. Annule « via lolesports », « Secours Leaguepedia » et « Regarder le stream » | [esport.md](../docs/esport.md) |

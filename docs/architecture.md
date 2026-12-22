@@ -44,7 +44,7 @@ src/
   lib/
     db.ts                   # connexion Mongo mise en cache (serverless)
     riot/client.ts          # X-Riot-Token, EUW fixe (euw1 / europe), file d'attente, retry sur 429 (Retry-After)
-    esport/                 # lolesports.ts, leaguepedia.ts (secours), http.ts, types.ts
+    esport/                 # leaguepedia.ts, http.ts, types.ts
   middlewares/
     internal-auth.ts        # header X-Internal-Token obligatoire
     require-owner.ts        # routes d'admin : X-User-Id = discord:<OWNER_DISCORD_ID>
@@ -66,8 +66,8 @@ flowchart LR
   RP --> DB[(MongoDB)]
   SV --> RC[lib/riot/client]
   RC --> RIOT[API Riot EUW]
-  SV --> EC[lib/esport/client]
-  EC --> LOL[API lolesports]
+  SV --> EC[lib/esport/leaguepedia]
+  EC --> LP[API Leaguepedia]
   CT -. erreur .-> EH[error-handler]
 ```
 
@@ -267,7 +267,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — `vercel.json` minimal : région Paris (`cdg1`), choix de Matteo ; détection automatique d'Express conservée.
 - 2026-12-21 — « Mettre à jour » : chaque cache du joueur est frais 2 min seulement ; pas de 429, un second clic sert les mêmes données.
 - 2026-12-21 — Module access : voir [acces.md](acces.md) (contrôle en POST, admin propriétaire).
-- 2026-12-21 — Module esport : voir [esport.md](esport.md) (direct, calendrier, classement, cache dans `esport_cache`).
+- 2026-12-21 — Module esport : voir [esport.md](esport.md) (calendrier et résultats par Leaguepedia, cache dans `esport_cache`).
 - 2026-12-21 — Module profile-insights : une route pour résumé, rôles, « Joué avec » (2 parties communes minimum, 5 au plus) et jours (minuit heure de Paris).
 - 2026-12-21 — Module champion-stats : 20 derniers matchs de la file choisie (Solo/Duo par défaut, pas de filtre « toutes »), remakes exclus, KDA `null` sans mort.
 - 2026-12-21 — Module matches : liste de 20 identifiants en cache 5 min par filtre, détail stocké pour toujours, LP par match selon la règle de `lp-change.ts` (fenêtre de 15 min avant le relevé, match ambigu sans gain).

@@ -18,7 +18,6 @@ yarn dev               # http://localhost:3000, rechargement auto
 | `RIOT_API_KEY` | clé Riot personnelle |
 | `INTERNAL_API_TOKEN` | secret partagé avec le serveur Next, 32 caractères minimum |
 | `OWNER_DISCORD_ID` | identifiant Discord du propriétaire |
-| `LOLESPORTS_API_KEY` | facultatif ; sans clé, l'esport passe par Leaguepedia |
 | `PORT` | port local, 3000 par défaut |
 
 Les variables sont validées au démarrage (`src/config/env.ts`) : une valeur manquante arrête le serveur avec un message clair.
@@ -49,7 +48,7 @@ Toutes demandent `X-Internal-Token`. Réponse `{ data }`, ou `{ error: { code, m
 | `GET /api/summoners/:puuid/insights?queue=` | résumé, rôles, « Joué avec », bilan par jour |
 | `POST /api/summoners/:puuid/refresh` | bouton « Mettre à jour » |
 | `GET /api/matches/:matchId` | détail d'un match |
-| `GET /api/esport/live`, `/api/esport/:league/schedule`, `/api/esport/:league/standings` | esport |
+| `GET /api/esport/:league/schedule` | matchs à venir et résultats esport, par Leaguepedia |
 | `POST /internal/access/check` | contrôle d'accès, appelé par Auth.js |
 | `GET`, `POST /internal/access/entries`, `DELETE /internal/access/entries/:id` | liste d'invitations, réservée au propriétaire |
 
