@@ -35,7 +35,15 @@ function get<T>(operation: string, params: Record<string, string>): Promise<T> {
   return fetchJson<T>(SOURCE, `${BASE}/${operation}?${query.toString()}`, { "x-api-key": key });
 }
 
-const isLeague = (slug: string): slug is League => (LEAGUES as readonly string[]).includes(slug);
+// The slug of First Stand has not been read on real data: "first_stand", "first-stand" and
+// "firststand" are all taken for it.
+const plain = (slug: string) => slug.toLowerCase().replace(/[^a-z0-9]/g, "");
+const LEAGUE_BY_SLUG = new Map<string, League>(LEAGUES.map((league) => [plain(league), league]));
+
+/** Our league for a lolesports slug, if we support it. */
+export function toLeague(slug: string): League | undefined {
+  return LEAGUE_BY_SLUG.get(plain(slug));
+}
 
 function toTeam(team: LolTeam): EsportTeam {
   return {
@@ -51,12 +59,13 @@ function toTeam(team: LolTeam): EsportTeam {
 export function toEvents(events: LolEvent[]): EsportEvent[] {
   return events.flatMap((event): EsportEvent[] => {
     const teams = event.match?.teams;
-    if (event.type !== "match" || !event.match || !teams || teams.length !== 2 || !isLeague(event.league.slug)) return [];
+    const league = toLeague(event.league.slug);
+    if (event.type !== "match" || !event.match || !teams || teams.length !== 2 || !league) return [];
     if (!["unstarted", "inProgress", "completed"].includes(event.state)) return [];
     return [
       {
         id: event.match.id,
-        league: event.league.slug,
+        league,
         startTime: new Date(event.startTime).toISOString(),
         state: event.state as EsportEvent["state"],
         blockName: event.blockName || null,
@@ -70,7 +79,10 @@ export function toEvents(events: LolEvent[]): EsportEvent[] {
 /** lolesports league IDs by slug, for the supported leagues. */
 export async function getLeagueIds(): Promise<Partial<Record<League, string>>> {
   const body = await get<{ data: { leagues: { id: string; slug: string }[] } }>("getLeagues", {});
-  return Object.fromEntries(body.data.leagues.filter((l) => isLeague(l.slug)).map((l) => [l.slug, l.id]));
+  return Object.fromEntries(body.data.leagues.flatMap((l) => {
+    const league = toLeague(l.slug);
+    return league ? [[league, l.id]] : [];
+  }));
 }
 
 export async function getSchedule(leagueId: string): Promise<EsportEvent[]> {
