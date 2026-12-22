@@ -22,7 +22,7 @@ describe("toEvents", () => {
   it("drops shows, other leagues and unknown states", () => {
     const show = { ...lolEvent("1", "unstarted", "2026-06-01T16:00:00Z"), type: "show" };
     expect(
-      toEvents([show, lolEvent("2", "unstarted", "2026-06-01T16:00:00Z", "lpl"), lolEvent("3", "postponed", "2026-06-01T16:00:00Z")]),
+      toEvents([show, lolEvent("2", "unstarted", "2026-06-01T16:00:00Z", "lfl"), lolEvent("3", "postponed", "2026-06-01T16:00:00Z")]),
     ).toEqual([]);
   });
 });
@@ -31,7 +31,7 @@ describe("toLeague", () => {
   it("knows the supported leagues by their slug", () => {
     expect(toLeague("lec")).toBe("lec");
     expect(toLeague("worlds")).toBe("worlds");
-    expect(toLeague("lpl")).toBeUndefined();
+    expect(toLeague("lfl")).toBeUndefined();
   });
 
   it.each(["first_stand", "first-stand", "firststand", "First_Stand"])("takes %s for First Stand", (slug) => {

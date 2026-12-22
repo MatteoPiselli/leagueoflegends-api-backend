@@ -13,10 +13,15 @@ export class EsportSourceError extends Error {
  * Riot client on purpose: Riot needs status-level handling (404, 429 with
  * Retry-After, rate-limit queue) that esport sources do not.
  */
-export async function fetchJson<T>(source: string, url: string, headers: Record<string, string>): Promise<T> {
+export async function fetchJson<T>(
+  source: string,
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs = ESPORT_TIMEOUT_MS,
+): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url, { headers: { Accept: "application/json", ...headers }, signal: AbortSignal.timeout(ESPORT_TIMEOUT_MS) });
+    response = await fetch(url, { headers: { Accept: "application/json", ...headers }, signal: AbortSignal.timeout(timeoutMs) });
   } catch {
     throw new EsportSourceError(source, "no answer");
   }

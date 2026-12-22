@@ -1,5 +1,5 @@
 /** Leagues shown on the home page, by lolesports slug. */
-export const LEAGUES = ["lec", "lfl", "lck", "lcs", "lcp", "worlds", "msi", "first_stand"] as const;
+export const LEAGUES = ["lec", "lcs", "lck", "lpl", "lcp", "worlds", "msi", "first_stand", "ewc"] as const;
 export type League = (typeof LEAGUES)[number];
 
 export type EsportSource = "lolesports" | "leaguepedia";
