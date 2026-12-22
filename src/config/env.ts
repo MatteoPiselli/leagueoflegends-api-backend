@@ -7,8 +7,6 @@ const envSchema = z.object({
   RIOT_API_KEY: z.string().min(1),
   INTERNAL_API_TOKEN: z.string().min(32),
   OWNER_DISCORD_ID: z.string().regex(/^\d{17,20}$/),
-  /** Public key of the lolesports site API; without it, esport data comes from Leaguepedia only. */
-  LOLESPORTS_API_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

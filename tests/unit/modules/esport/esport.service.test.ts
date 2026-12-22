@@ -17,12 +17,10 @@ describe("splitSchedule", () => {
     const schedule = splitSchedule("lec", [
       event("old", "completed", 1),
       event("far", "unstarted", 20),
-      event("live", "inProgress", 10),
       event("recent", "completed", 8),
       event("near", "unstarted", 12),
     ]);
     expect(schedule.league).toBe("lec");
-    expect(schedule.live.map((e) => e.id)).toEqual(["live"]);
     expect(schedule.upcoming.map((e) => e.id)).toEqual(["near", "far"]);
     expect(schedule.results.map((e) => e.id)).toEqual(["recent", "old"]);
   });

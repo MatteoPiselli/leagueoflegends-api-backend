@@ -14,12 +14,6 @@ describe("loadEnv", () => {
     expect(env.NODE_ENV).toBe("development");
   });
 
-  it("treats the lolesports key as optional, empty meaning absent", () => {
-    expect(loadEnv(valid).LOLESPORTS_API_KEY).toBeUndefined();
-    expect(loadEnv({ ...valid, LOLESPORTS_API_KEY: "" }).LOLESPORTS_API_KEY).toBeUndefined();
-    expect(loadEnv({ ...valid, LOLESPORTS_API_KEY: "k" }).LOLESPORTS_API_KEY).toBe("k");
-  });
-
   it("coerces PORT to a number", () => {
     expect(loadEnv({ ...valid, PORT: "4000" }).PORT).toBe(4000);
   });

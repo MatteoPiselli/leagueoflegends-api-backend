@@ -25,5 +25,5 @@ yarn typecheck
 
 - Every module in `src/modules` has unit tests and integration tests.
 - An integration test file calls `useTestDatabase()` once: it gets its own database, emptied after each test.
-- Riot and lolesports are never called for real: the HTTP client is mocked.
+- Riot and Leaguepedia are never called for real: the HTTP client is mocked.
 - The first run downloads a `mongod` binary into `~/.cache/mongodb-binaries` (cached in CI).

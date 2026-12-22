@@ -1,13 +1,9 @@
 import { Schema, model } from "mongoose";
 
-/**
- * Last good answer of an esport source, by key ("schedule:lec",
- * "standings:lck", "live", "league-ids"). Served when the source fails.
- */
+/** Last good answer of Leaguepedia, by key ("schedule:lec"). Served when it fails. */
 const esportCacheSchema = new Schema(
   {
     key: { type: String, required: true, unique: true },
-    source: { type: String, required: true },
     data: { type: Schema.Types.Mixed, required: true },
   },
   { timestamps: true },
@@ -15,7 +11,6 @@ const esportCacheSchema = new Schema(
 
 export interface EsportCacheDoc {
   key: string;
-  source: string;
   data: unknown;
   updatedAt: Date;
 }

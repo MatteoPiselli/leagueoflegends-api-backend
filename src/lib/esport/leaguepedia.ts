@@ -2,12 +2,11 @@ import { EsportSourceError, fetchJson } from "./http";
 import type { EsportEvent, League } from "./types";
 
 const API = "https://lol.fandom.com/api.php";
-const SOURCE = "leaguepedia";
 /** Leaguepedia asks API clients to name themselves. */
-const USER_AGENT = "SummonerFinder/1.0 (esport fallback)";
+const USER_AGENT = "SummonerFinder/1.0 (esport schedule)";
 /** Matches from this long ago to this far ahead. */
 const WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
-/** Width asked for a logo: the app shows it in a square of 36 px at most, twice that on dense screens. */
+/** Width asked for a logo: the app shows it in a square of 30 px, twice that on dense screens. */
 const LOGO_WIDTH = 96;
 /** Logos must not make the matches late: the home page gives up on the whole block after 12 s. */
 const LOGOS_TIMEOUT_MS = 3_000;
@@ -128,12 +127,11 @@ async function getLogos(files: string[]): Promise<Map<string, string>> {
         titles: batch.map((file) => `File:${file}`).join("|"),
       });
       const body = await fetchJson<ImageInfo>(
-        SOURCE,
         `${API}?${query.toString()}`,
         { "User-Agent": USER_AGENT },
         LOGOS_TIMEOUT_MS,
       );
-      if (body.error) throw new EsportSourceError(SOURCE, body.error.code);
+      if (body.error) throw new EsportSourceError(body.error.code);
       for (const [file, url] of toLogos(batch, body)) logos.set(file, url);
     }
   } catch (error) {
@@ -170,11 +168,10 @@ export async function getSchedule(league: League, now = new Date()): Promise<Esp
     limit: "200",
   });
   const body = await fetchJson<{ cargoquery?: { title: CargoRow }[]; error?: { code: string } }>(
-    SOURCE,
     `${API}?${query.toString()}`,
     { "User-Agent": USER_AGENT },
   );
-  if (!body.cargoquery) throw new EsportSourceError(SOURCE, body.error?.code ?? "unexpected answer");
+  if (!body.cargoquery) throw new EsportSourceError(body.error?.code ?? "unexpected answer");
   const rows = body.cargoquery.map((r) => r.title);
   const files = [...new Set(rows.flatMap((row) => [row.Image1, row.Image2]).filter((file) => !!file))] as string[];
   return toEvents(league, rows, now, await getLogos(files));

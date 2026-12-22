@@ -76,9 +76,10 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] lolesports (clé facultative `LOLESPORTS_API_KEY`, ajoutée à `.env.example`), Leaguepedia en secours pour le calendrier
   - [x] Dernier résultat servi avec `stale: true`, sinon 503 `ESPORT_UNAVAILABLE` ; direct masqué au-delà de 15 min
   - [x] Requête Leaguepedia vérifiée sur les vraies données (LEC 2026)
-  - [ ] Formats lolesports à vérifier sur la preview Vercel quand la clé y sera configurée (par Matteo)
+  - [x] Formats lolesports à vérifier avec la clé : sans objet, lolesports supprimé le 2026-12-22
   - [x] Ligue `first_stand` pour « International » (2026-12-22) — [PR #20](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/20) ; son slug lolesports est à contrôler avec la clé, en même temps que les formats
   - [x] LFL retirée, LPL et `ewc` ajoutées ; sigles et logos des équipes lus sur Leaguepedia (2026-12-22)
+  - [x] lolesports supprimé, Leaguepedia seule source : routes `/live` et `/:league/standings`, `LOLESPORTS_API_KEY` et champ `source` retirés (2026-12-22) — [PR #24](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/24)
   - [x] Tests unitaires (conversions des deux sources) et d'intégration (cache, secours, stale, 503, 400)
 - [x] 12. Module `access` (`feat/p1-access`) — [PR #14](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/14), CI et preview Vercel verts
   - [x] `POST /internal/access/check` : propriétaire, invitation en cours, expirée ou absente
@@ -120,7 +121,7 @@ Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md)
 - 238 tests (unitaires et Supertest sur MongoDB en mémoire), couverture 98,8 % des instructions et 89,8 % des branches. Aucun test ne lit le `.env`.
 - /simplify puis /security-review avant chaque commit ; aucune faille relevée.
 - Écarts aux docs, notés dans leurs « Décisions » : identifiants de ligue lolesports résolus par slug au lieu d'être en config ; contrôle d'accès en `POST` (e-mail hors URL) ; « Mettre à jour » sans compteur à part (caches frais 2 min) ; région Vercel Paris.
-- Reste à faire hors de mon périmètre : configurer `LOLESPORTS_API_KEY` sur Vercel pour vérifier les formats lolesports, non testables sans clé ; Auth.js côté Next en phase 2.
+- Reste à faire hors de mon périmètre : configurer `LOLESPORTS_API_KEY` sur Vercel pour vérifier les formats lolesports, non testables sans clé (sans objet depuis le 2026-12-22, lolesports supprimé) ; Auth.js côté Next en phase 2.
 - Questions ouvertes reportées : pagination des matchs, file Riot partagée entre instances Vercel (`docs/architecture.md`), adaptateur Auth.js et domaine Resend (`docs/acces.md`), lien de stream (`docs/esport.md`). Les trois derniers ont été tranchés ou reportés le 2026-12-21, au lancement de la phase 2.
 
 ### Phase 0 (2026-12-21)
