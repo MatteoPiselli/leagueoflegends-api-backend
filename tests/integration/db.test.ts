@@ -8,7 +8,7 @@ describe("connectDb against MongoDB", () => {
     await mongoose.disconnect();
   });
 
-  it("opens the summonerfinder database", async () => {
+  it("opens the database of the rewrite", async () => {
     await connectDb();
     expect(mongoose.connection.readyState).toBe(mongoose.ConnectionStates.connected);
     expect(mongoose.connection.name).toBe(DB_NAME);

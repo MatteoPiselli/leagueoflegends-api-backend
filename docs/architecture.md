@@ -229,7 +229,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 
 ### Connexion MongoDB
 
-`lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING`. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
+`lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder-v2` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING` ; l'ancienne base `summonerFinder` reste intacte sur le même cluster. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
 
 `strictQuery` est activé : un filtre sur un champ absent du schéma est ignoré. `sanitizeFilter` n'est pas activé globalement, car les dépôts utilisent `$gt` / `$lt` ; la protection contre l'injection d'opérateurs vient de zod, qui ne laisse passer que des types primitifs.
 
@@ -276,6 +276,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Module summoner : recherche insensible à la casse par `riotIdKey`, cache 24 h, route par PUUID en plus de la route par Riot ID.
 - 2026-12-21 — Client Riot : file 20/s et 100/2 min par hôte, attente max 10 s, un seul nouvel essai sur 429 court ou 5xx, délai 8 s.
 - 2026-12-21 — Connexion MongoDB mise en cache par instance, base `summonerfinder`, `strictQuery` activé, validation zod contre l'injection d'opérateurs.
+- 2026-12-22 — La base de la refonte s'appelle `summonerfinder-v2` : l'ancienne base `summonerFinder` est sur le même cluster et MongoDB refuse deux noms qui ne diffèrent que par la casse, donc toute écriture échouait.
 
 ## Questions ouvertes
 

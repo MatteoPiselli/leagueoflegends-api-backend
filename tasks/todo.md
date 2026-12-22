@@ -30,6 +30,7 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
 - [x] 2. `lib/db.ts` (`feat/p1-db`) — [PR #4](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/4), CI et preview Vercel verts
   - [x] Connexion mise en cache par instance (variable de module : suffit sur Vercel), échec oublié pour réessayer
   - [x] Middleware `ensureDb` devant toutes les routes sauf `/api/health`, nouvelle base `summonerfinder`
+  - [x] Correctif du 2026-12-22 : base renommée `summonerfinder-v2`, l'ancienne `summonerFinder` du même cluster bloquait toutes les écritures (nom identique à la casse près)
   - [x] Tests unitaires (cache, appels concurrents, nouvel essai, `ensureDb`) et d'intégration (vraie connexion)
 - [x] 3. Middlewares (`feat/p1-middlewares`) — [PR #5](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/5), CI et preview Vercel verts
   - [x] `internal-auth` (comparaison à temps constant sur empreintes SHA-256), vérifié avant le parsing du corps
