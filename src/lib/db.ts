@@ -2,8 +2,11 @@ import type { RequestHandler } from "express";
 import mongoose from "mongoose";
 import { getEnv } from "../config/env";
 
-/** Database of the rewrite; the old database is left untouched. */
-export const DB_NAME = "summonerfinder";
+/**
+ * Database of the rewrite; the old one, `summonerFinder`, is left untouched.
+ * MongoDB refuses two names that differ only by case, hence the suffix.
+ */
+export const DB_NAME = "summonerfinder-v2";
 
 // Filters on fields that are not in the schema are dropped instead of
 // being sent to MongoDB.

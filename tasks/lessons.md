@@ -19,3 +19,7 @@ Format : **Contexte** → **Erreur** → **Règle**.
 **Contexte** : choix de la région Vercel (phase 1, tâche 14, 2026-12-21).
 **Erreur** : question posée en termes techniques (« région la plus proche du cluster ») ; Matteo n'y voyait pas l'intérêt, comme plus tôt pour le point d'entrée Vercel.
 **Règle** : dans une question à Matteo, dire d'abord ce que le choix change pour lui (vitesse, coût, risque), avec un ordre de grandeur, puis proposer une option recommandée ; le détail technique vient après.
+
+**Contexte** : bloc esport vide chez Matteo en local, toutes les routes esport en 503 (phase 2, 2026-12-22).
+**Erreur** : base de la refonte nommée `summonerfinder` alors que l'ancienne, `summonerFinder`, est sur le même cluster ; MongoDB refuse deux noms qui ne diffèrent que par la casse, donc aucune écriture ne passait. Mes essais tournaient sur un serveur MongoDB vide, où le problème n'existe pas.
+**Règle** : quand le code doit cohabiter avec des données existantes (base, collection, fichier), reproduire cet existant dans un test d'intégration au lieu d'essayer sur une base vide ; et lister ce qui diffère entre mon essai et la cible avant de dire « vérifié ».

@@ -19,7 +19,7 @@ function load(): { db: DbModule; mongoose: Mongoose } {
 }
 
 describe("connectDb", () => {
-  it("connects to the summonerfinder database with a short timeout", async () => {
+  it("connects to the database of the rewrite with a short timeout", async () => {
     const { db, mongoose } = load();
     const connect = jest.spyOn(mongoose, "connect").mockResolvedValue(mongoose);
 
@@ -27,8 +27,14 @@ describe("connectDb", () => {
 
     expect(connect).toHaveBeenCalledWith(
       process.env.CONNECTION_STRING,
-      expect.objectContaining({ dbName: "summonerfinder", serverSelectionTimeoutMS: 5000 }),
+      expect.objectContaining({ dbName: "summonerfinder-v2", serverSelectionTimeoutMS: 5000 }),
     );
+  });
+
+  // The old database, `summonerFinder`, lives on the same cluster: MongoDB
+  // refuses any write to a name that differs from it only by case.
+  it("uses a name that does not collide with the old database", () => {
+    expect(load().db.DB_NAME.toLowerCase()).not.toBe("summonerfinder");
   });
 
   it("shares one attempt between concurrent callers", async () => {
