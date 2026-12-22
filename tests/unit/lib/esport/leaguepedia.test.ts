@@ -19,6 +19,7 @@ describe("overviewPattern", () => {
     expect(overviewPattern("lfl", 2026)).toBe("LFL/2026 Season/%");
     expect(overviewPattern("worlds", 2026)).toBe("2026 Season World Championship%");
     expect(overviewPattern("msi", 2026)).toBe("2026 Mid-Season Invitational%");
+    expect(overviewPattern("first_stand", 2026)).toBe("2026 First Stand%");
   });
 });
 

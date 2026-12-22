@@ -67,6 +67,16 @@ describe("GET /api/esport/:league/schedule", () => {
     expect(fetch.mock.calls.length).toBe(calls);
   });
 
+  it("finds First Stand on lolesports whatever the separator of its slug", async () => {
+    const fetch = mockFetch({ getLeagues: { data: { leagues: [{ id: "FS_ID", slug: "first-stand" }] } }, getSchedule: schedule });
+
+    const res = await asNext(createApp()).get("/api/esport/first_stand/schedule");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ league: "first_stand", source: "lolesports" });
+    expect(fetch.mock.calls.some(([url]) => (url as string).includes("leagueId=FS_ID"))).toBe(true);
+  });
+
   it("falls back to Leaguepedia when lolesports fails", async () => {
     mockFetch({ getLeagues: leagues, getSchedule: 500, "lol.fandom.com": leaguepediaAnswer });
     const res = await asNext(createApp()).get("/api/esport/lec/schedule");

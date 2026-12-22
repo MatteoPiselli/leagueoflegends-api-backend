@@ -15,6 +15,8 @@ export function overviewPattern(league: League, year: number): string {
       return `${year} Season World Championship%`;
     case "msi":
       return `${year} Mid-Season Invitational%`;
+    case "first_stand":
+      return `${year} First Stand%`;
     default:
       return `${league.toUpperCase()}/${year} Season/%`;
   }

@@ -1,4 +1,4 @@
-import { currentTournament, toEvents, toStandings } from "../../../../src/lib/esport/lolesports";
+import { currentTournament, toEvents, toLeague, toStandings } from "../../../../src/lib/esport/lolesports";
 import { lolEvent, lolTeam } from "../../../helpers/esport";
 
 describe("toEvents", () => {
@@ -24,6 +24,22 @@ describe("toEvents", () => {
     expect(
       toEvents([show, lolEvent("2", "unstarted", "2026-06-01T16:00:00Z", "lpl"), lolEvent("3", "postponed", "2026-06-01T16:00:00Z")]),
     ).toEqual([]);
+  });
+});
+
+describe("toLeague", () => {
+  it("knows the supported leagues by their slug", () => {
+    expect(toLeague("lec")).toBe("lec");
+    expect(toLeague("worlds")).toBe("worlds");
+    expect(toLeague("lpl")).toBeUndefined();
+  });
+
+  it.each(["first_stand", "first-stand", "firststand", "First_Stand"])("takes %s for First Stand", (slug) => {
+    expect(toLeague(slug)).toBe("first_stand");
+  });
+
+  it("names a First Stand match with our own league name", () => {
+    expect(toEvents([lolEvent("1", "unstarted", "2026-03-16T13:00:00Z", "first-stand")])[0]?.league).toBe("first_stand");
   });
 });
 
