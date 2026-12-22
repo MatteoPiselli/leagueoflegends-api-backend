@@ -76,6 +76,7 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] Dernier résultat servi avec `stale: true`, sinon 503 `ESPORT_UNAVAILABLE` ; direct masqué au-delà de 15 min
   - [x] Requête Leaguepedia vérifiée sur les vraies données (LEC 2026)
   - [ ] Formats lolesports à vérifier sur la preview Vercel quand la clé y sera configurée (par Matteo)
+  - [x] Ligue `first_stand` pour « International » (2026-12-22) — [PR #20](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/20) ; son slug lolesports est à contrôler avec la clé, en même temps que les formats
   - [x] Tests unitaires (conversions des deux sources) et d'intégration (cache, secours, stale, 503, 400)
 - [x] 12. Module `access` (`feat/p1-access`) — [PR #14](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/14), CI et preview Vercel verts
   - [x] `POST /internal/access/check` : propriétaire, invitation en cours, expirée ou absente
