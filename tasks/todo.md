@@ -79,7 +79,7 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
   - [x] Formats lolesports à vérifier avec la clé : sans objet, lolesports supprimé le 2026-12-22
   - [x] Ligue `first_stand` pour « International » (2026-12-22) — [PR #20](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/20) ; son slug lolesports est à contrôler avec la clé, en même temps que les formats
   - [x] LFL retirée, LPL et `ewc` ajoutées ; sigles et logos des équipes lus sur Leaguepedia (2026-12-22)
-  - [x] lolesports supprimé, Leaguepedia seule source : routes `/live` et `/:league/standings`, `LOLESPORTS_API_KEY` et champ `source` retirés (2026-12-22)
+  - [x] lolesports supprimé, Leaguepedia seule source : routes `/live` et `/:league/standings`, `LOLESPORTS_API_KEY` et champ `source` retirés (2026-12-22) — [PR #24](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/24)
   - [x] Tests unitaires (conversions des deux sources) et d'intégration (cache, secours, stale, 503, 400)
 - [x] 12. Module `access` (`feat/p1-access`) — [PR #14](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/14), CI et preview Vercel verts
   - [x] `POST /internal/access/check` : propriétaire, invitation en cours, expirée ou absente
