@@ -93,13 +93,22 @@ export const QUEUES = Object.keys(QUEUE_IDS) as Queue[];
 /** Queue filter of the match list: one queue, or "all" for these three together and no other mode. */
 export type QueueFilter = Queue | "all";
 
-/** A match in a player's list, with the LP it gave when it is certain. */
+/** Matches of one queue that two consecutive LP readings enclose, with the LP they moved together. */
+export interface LpGroup {
+  /** Oldest first. */
+  matchIds: string[];
+  lpChange: number;
+}
+
+/** A match in a player's list, with the LP it gave when it alone stands between two LP readings. */
 export interface MatchListItem extends Match {
   lpChange?: number;
 }
 
 export interface MatchList {
   matches: MatchListItem[];
+  /** LP moved by groups of listed matches, a single match included (see lp-change.ts). */
+  lpGroups: LpGroup[];
   /** Older matches exist that a longer list would show. */
   hasMore: boolean;
   updatedAt: Date;

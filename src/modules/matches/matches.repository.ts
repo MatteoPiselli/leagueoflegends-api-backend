@@ -81,16 +81,21 @@ export async function insertMatches(matches: Match[]): Promise<void> {
 
 /**
  * The player's stored matches of one queue that ended in [from, to]: what
- * the LP rule calls "known". Remakes are kept: they make a window ambiguous.
+ * the LP rule calls "known". Remakes are kept: a group that holds one is not certain.
  */
 export async function findPlayed(puuid: string, queueId: number, from: Date, to: Date): Promise<PlayedMatch[]> {
   const docs = await MatchModel.find(
     { "participants.puuid": puuid, queueId, endedAt: { $gte: from, $lte: to } },
-    { matchId: 1, endedAt: 1, participants: { $elemMatch: { puuid } } },
+    { matchId: 1, endedAt: 1, remake: 1, participants: { $elemMatch: { puuid } } },
   )
-    .lean<Pick<MatchDoc, "matchId" | "endedAt" | "participants">[]>()
+    .lean<Pick<MatchDoc, "matchId" | "endedAt" | "remake" | "participants">[]>()
     .exec();
-  return docs.map((doc) => ({ matchId: doc.matchId, endedAt: doc.endedAt, win: doc.participants[0]?.win ?? false }));
+  return docs.map((doc) => ({
+    matchId: doc.matchId,
+    endedAt: doc.endedAt,
+    win: doc.participants[0]?.win ?? false,
+    remake: doc.remake,
+  }));
 }
 
 /**

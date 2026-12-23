@@ -2,12 +2,12 @@ import { isFresh } from "../../lib/cache";
 import { AppError, playerNotFound } from "../../lib/errors";
 import { orNotFound, riot, RiotNotFoundError, riotPath } from "../../lib/riot/client";
 import { getLpReadings } from "../ranked/ranked.service";
-import { LEAGUE_LAG_MS, lpChanges, rankedQueueOf } from "./lp-change";
+import { LEAGUE_LAG_MS, lpGroups, rankedQueueOf } from "./lp-change";
 import * as repository from "./matches.repository";
 import {
+  type LpGroup,
   type Match,
   type MatchList,
-  type MatchListItem,
   type Participant,
   type Queue,
   QUEUE_IDS,
@@ -117,13 +117,13 @@ async function loadMatches(matchIds: string[]): Promise<Match[]> {
   return (await loadWithin(matchIds, Infinity)).matches;
 }
 
-/** LP changes of one ranked queue among `matches` (see lp-change.ts). */
-async function queueLpChanges(puuid: string, queue: "solo" | "flex", matches: Match[]): Promise<Map<string, number>> {
+/** LP groups of one ranked queue that hold one of `matches` (see lp-change.ts). */
+async function queueLpGroups(puuid: string, queue: "solo" | "flex", matches: Match[]): Promise<LpGroup[]> {
   const ranked = matches.filter((m) => rankedQueueOf(m.queueId) === queue);
-  if (ranked.length === 0) return new Map();
+  if (ranked.length === 0) return [];
   const oldest = Math.min(...ranked.map((m) => m.endedAt.getTime()));
   const readings = await getLpReadings(puuid, queue, new Date(oldest - READINGS_LOOKBACK_MS));
-  if (readings.length < 2) return new Map();
+  if (readings.length < 2) return [];
   // Every stored match of the queue counts, not only the listed ones.
   const played = await repository.findPlayed(
     puuid,
@@ -131,16 +131,21 @@ async function queueLpChanges(puuid: string, queue: "solo" | "flex", matches: Ma
     new Date(readings[0]!.at.getTime() - LEAGUE_LAG_MS),
     readings.at(-1)!.at,
   );
-  return lpChanges(readings, played);
+  const listed = new Set(ranked.map((m) => m.matchId));
+  return lpGroups(readings, played).filter((group) => group.matchIds.some((matchId) => listed.has(matchId)));
 }
 
-/** Adds `lpChange` to the matches where the readings make it certain. */
-async function withLpChanges(puuid: string, matches: Match[]): Promise<MatchListItem[]> {
-  const [solo, flex] = await Promise.all([queueLpChanges(puuid, "solo", matches), queueLpChanges(puuid, "flex", matches)]);
-  return matches.map((m) => {
-    const lpChange = solo.get(m.matchId) ?? flex.get(m.matchId);
-    return lpChange === undefined ? m : { ...m, lpChange };
-  });
+/** The LP groups of the listed matches, and `lpChange` on each match that is a group of its own. */
+async function withLp(puuid: string, matches: Match[]): Promise<Pick<MatchList, "matches" | "lpGroups">> {
+  const groups = (await Promise.all([queueLpGroups(puuid, "solo", matches), queueLpGroups(puuid, "flex", matches)])).flat();
+  const alone = new Map(groups.filter((group) => group.matchIds.length === 1).map((group) => [group.matchIds[0]!, group.lpChange]));
+  return {
+    matches: matches.map((m) => {
+      const lpChange = alone.get(m.matchId);
+      return lpChange === undefined ? m : { ...m, lpChange };
+    }),
+    lpGroups: groups,
+  };
 }
 
 interface MatchIds {
@@ -190,7 +195,7 @@ async function getMatchIds(puuid: string, queue: QueueFilter, now: number, maxAg
 export async function getMatchList(puuid: string, queue: QueueFilter, count = MATCH_LIST_SIZE, now = Date.now()): Promise<MatchList> {
   const { matchIds, updatedAt } = await getMatchIds(puuid, queue, now, MATCH_LIST_CACHE_MS);
   const { matches, complete } = await loadWithin(matchIds.slice(0, count), LIST_FETCH_BUDGET);
-  return { matches: await withLpChanges(puuid, matches), hasMore: !complete || matchIds.length > count, updatedAt };
+  return { ...(await withLp(puuid, matches)), hasMore: !complete || matchIds.length > count, updatedAt };
 }
 
 /**

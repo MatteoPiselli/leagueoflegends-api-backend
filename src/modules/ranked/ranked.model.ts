@@ -30,7 +30,7 @@ export const RankedModel = model("Ranked", rankedSchema);
 
 /**
  * One reading of a queue each time ranked data comes from Riot. Riot keeps
- * no LP history: consecutive readings give the LP of a match (task 8).
+ * no LP history: consecutive readings give the LP of the matches between them (task 8).
  */
 const lpSnapshotSchema = new Schema({
   puuid: { type: String, required: true },

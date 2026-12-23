@@ -149,7 +149,7 @@ describe("GET /api/summoners/:puuid/matches", () => {
     await LpSnapshotModel.insertMany([
       { puuid: PUUID, queue: "solo", tier: "GOLD", division: "II", lp: 40, wins: 10, losses: 10, at: new Date(min(0)) },
       { puuid: PUUID, queue: "solo", tier: "GOLD", division: "II", lp: 61, wins: 11, losses: 10, at: new Date(min(60)) },
-      // Two games between these two readings: no LP for EUW1_3 or EUW1_4.
+      // Two games between these two readings: no LP of its own for EUW1_3 or EUW1_4.
       { puuid: PUUID, queue: "solo", tier: "GOLD", division: "II", lp: 41, wins: 12, losses: 11, at: new Date(min(180)) },
     ]);
     mockRiot({
@@ -163,6 +163,11 @@ describe("GET /api/summoners/:puuid/matches", () => {
     const matches = res.body.data.matches as { matchId: string; lpChange?: number }[];
     const lp = Object.fromEntries(matches.map((m) => [m.matchId, m.lpChange]));
     expect(lp).toEqual({ EUW1_4: undefined, EUW1_3: undefined, EUW1_2: 21 });
+    // The two games still have their LP together.
+    expect(res.body.data.lpGroups).toEqual([
+      { matchIds: ["EUW1_2"], lpChange: 21 },
+      { matchIds: ["EUW1_3", "EUW1_4"], lpChange: -20 },
+    ]);
   });
 
   describe("with a count", () => {

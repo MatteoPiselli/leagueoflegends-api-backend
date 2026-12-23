@@ -122,27 +122,28 @@ Tout est calculé à partir des matchs déjà en base, sans appel Riot en plus :
 - **Performance par rôle** et **« Joué avec »** (partenaires fréquents parmi les coéquipiers).
 - **Regroupement par jour** avec le bilan V/D.
 
-### LP par match
+### LP par match et par groupe de matchs
 
-Riot ne fournit ni historique de LP ni gain de LP par partie. Le backend enregistre un relevé `{ puuid, queue, tier, division, lp, wins, losses, at }` à chaque récupération du ranked chez Riot (aucun appel en plus, aucune tâche planifiée).
+Riot ne fournit ni historique de LP ni gain de LP par partie. Le backend enregistre un relevé `{ puuid, queue, tier, division, lp, wins, losses, at }` à chaque récupération du ranked chez Riot (aucun appel en plus, aucune tâche planifiée : un relevé automatique par joueur épuiserait la clé).
 
-Le gain d'un match est calculé en comparant deux relevés consécutifs sur une échelle continue (les changements de division comptent). Il n'est renvoyé **que si une seule partie classée de cette file** sépare les deux relevés (`wins + losses` a augmenté de 1 et un seul match de la file dans l'intervalle). Sinon, le champ est absent et rien n'est affiché. Pas de courbe des LP.
+Entre deux relevés consécutifs d'une file, la différence de LP est certaine, sur une échelle continue (les changements de division comptent). Elle est attribuée aux matchs joués entre les deux, ensemble : un **groupe**. La réponse de `/matches` les donne dans `lpGroups: [{ matchIds, lpChange }]`. Un match seul entre deux relevés est un groupe d'un match et reçoit aussi `lpChange`. Quand plusieurs matchs séparent deux relevés, seul leur total est connu : aucun n'a de `lpChange`, et le frontend l'ajoute au total du jour quand tous les matchs du groupe sont du même jour. Pas d'estimation par match, pas de courbe des LP.
 
 Règle exacte (`modules/matches/lp-change.ts`), pour chaque paire de relevés consécutifs d'une file :
 
-1. une seule partie comptée : soit `wins` +1 et `losses` inchangé, soit l'inverse ;
-2. un seul match connu en base de cette file pour ce joueur, terminé dans `[avant.at − 15 min, après.at]` (Riot met à jour le classement avec un peu de retard ; les remakes comptent, ils rendent la fenêtre ambiguë) ;
-3. le résultat de ce match correspond au compteur qui a bougé.
+1. les deux relevés ont au plus 7 jours d'écart et des parties ont été comptées : `wins` et `losses` n'ont pas baissé et leur somme a augmenté ;
+2. le groupe est fait des matchs connus en base de cette file pour ce joueur, terminés après le premier relevé et au plus tard au second, à condition que tout match terminé dans les 15 min avant le premier relevé appartienne déjà à un groupe précédent (Riot met à jour le classement avec un peu de retard : un tel match pourrait être la partie comptée) ; s'ils n'expliquent pas les compteurs, on essaie avec les matchs de ces 15 min en plus ;
+3. le groupe est gardé s'il compte autant de victoires et autant de défaites que les compteurs ont bougé, et aucun remake.
 
-Le gain vaut alors `position(après) − position(avant)`, avec `position = tier × 400 + division × 100 + lp` (Iron IV = 0) et `2800 + lp` pour Master, Grandmaster et Challenger. Un match qui remplit ces conditions pour deux paires n'a pas de gain. Les relevés lus remontent à 30 jours avant le plus ancien match de la liste.
+Le gain vaut alors `position(après) − position(avant)`, avec `position = tier × 400 + division × 100 + lp` (Iron IV = 0) et `2800 + lp` pour Master, Grandmaster et Challenger. Un match que deux groupes réclament est ambigu : les deux groupes sont abandonnés. Tout le reste (match absent de la base, placements, nouvelle saison) ne donne rien. Ce qui a bougé les LP sans partie entre les deux relevés (esquive, déclin) est compris dans le total du groupe. Les relevés lus remontent à 30 jours avant le plus ancien match de la liste ; seuls les groupes qui contiennent un match de la liste sont renvoyés, et un groupe peut nommer un match plus ancien que la liste.
 
 ```mermaid
 flowchart LR
-  A[relevé avant] -->|wins+losses +1 ?| B{un seul match connu<br/>dans la fenêtre ?}
-  B -->|non| X[pas de lpChange]
-  B -->|oui| C{résultat = compteur<br/>qui a bougé ?}
-  C -->|non| X
-  C -->|oui| D[lpChange = position après − position avant]
+  A[deux relevés consécutifs] -->|parties comptées ?| B{les matchs connus entre les deux<br/>donnent les mêmes V et D ?}
+  B -->|non, même avec les 15 min,<br/>ou match des 15 min non attribué| X[rien]
+  B -->|oui| C{un remake, ou un match<br/>déjà dans un autre groupe ?}
+  C -->|oui| X
+  C -->|non| D[groupe : lpChange = position après − position avant]
+  D -->|un seul match| E[lpChange sur le match]
 ```
 
 ### Middlewares
@@ -208,7 +209,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - `all` veut dire Solo/Duo, Flex et Normal réunis, rien d'autre : ni ARAM, ni Arena, ni mode temporaire. Riot n'a pas ce filtre, donc la liste `all` n'est pas demandée : c'est la réunion des trois listes de file, triée par numéro de match (Riot numérote dans l'ordre de création), les 100 plus récents gardés. Elle a l'âge de la plus ancienne des trois, et rien n'est enregistré pour elle. Chaque file garde 100 identifiants pour que les 100 premiers de la réunion soient toujours les bons, même quand une seule file les fournit tous.
 - Le détail d'un match est stocké pour toujours (`matches`, `matchId` unique) : seuls les matchs absents de la base sont demandés à Riot, en parallèle, dans la limite de la file du client Riot. L'écriture (`$setOnInsert`) supporte deux requêtes simultanées.
 - Chaque match garde les 10 participants avec les champs affichés (Riot ID, icône de profil (`null` pour les matchs enregistrés avant le 2026-12-23 que le rattrapage n'a pas repris), champion, rôle, KDA, CS, or, dégâts, vision, objets, sorts, rune principale, arbre secondaire) et un indicateur `remake`.
-- Chaque match Solo/Duo ou Flex de la liste reçoit `lpChange` quand il est certain (voir « LP par match »).
+- Chaque match Solo/Duo ou Flex de la liste reçoit `lpChange` quand il est seul entre deux relevés ; la réponse porte aussi `lpGroups`, les LP par groupe de matchs (voir « LP par match et par groupe de matchs »).
 - Un match listé que Riot ne sert plus est ignoré ; une autre erreur Riot fait échouer la requête. 404 `SUMMONER_NOT_FOUND` pour un PUUID inconnu, 404 `MATCH_NOT_FOUND` pour un match inconnu.
 
 ### Module champion-stats
@@ -288,6 +289,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-23 — À la demande de Matteo, « Joué avec » porte sur 40 matchs avec « toutes » (20 par file sinon) ; résumé, rôles et jours restent sur 20.
 - 2026-12-23 — À la demande de Matteo, l'icône d'un coéquipier dans « Joué avec » est celle de son match le plus récent en base, toutes files confondues, et non plus celle du dernier match commun de la vue : la vue Normal montrait des icônes plus anciennes que la vue Flex pour le même joueur. Écarté : demander l'icône du jour à Riot, jusqu'à 5 appels par affichage sur les 100 permis par 2 minutes.
 - 2026-12-23 — À la demande de Matteo, la liste des matchs se prolonge (« Charger plus de matchs ») : `count` de 1 à 100 sur `/matches`, 100 identifiants gardés par file, `hasMore` dans la réponse, et jamais plus de 20 matchs demandés à Riot par réponse, pour ménager le quota de la clé. Remplace « pagination non prévue en V1 ».
+- 2026-12-23 — À la demande de Matteo, LP par groupe de matchs : quand plusieurs matchs séparent deux relevés, leur total est renvoyé dans `lpGroups` pour le total du jour. Relevé automatique écarté (il épuiserait la clé Riot), estimation par match écartée (ce ne serait pas un chiffre réel).
 
 ## Questions ouvertes
 
