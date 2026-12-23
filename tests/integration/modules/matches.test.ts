@@ -94,6 +94,8 @@ describe("GET /api/summoners/:puuid/matches", () => {
     await expect(MatchModel.countDocuments()).resolves.toBe(1);
 
     const get = mockRiot({ ...routes, "/lol/match/v5/matches/EUW1_1": riotMatch("EUW1_1", PUUID) });
+    // The spy is the same one as above: forget the calls of the first attempt.
+    get.mockClear();
     expect((await app.get(`/api/summoners/${PUUID}/matches`)).body.data.matches).toHaveLength(2);
     // The list is still fresh: only the missing match is asked for.
     expect(get.mock.calls.map((call) => call[1]).filter((path) => path.startsWith("/lol/match/"))).toEqual(["/lol/match/v5/matches/EUW1_1"]);
