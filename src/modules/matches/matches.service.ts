@@ -19,12 +19,22 @@ import {
 
 export const MATCH_LIST_CACHE_MS = 5 * 60 * 1000;
 export const MATCH_LIST_SIZE = 20;
+/** The most matches a list answer can hold: the player asks for more ten at a time, up to here. */
+export const MATCH_LIST_MAX = 100;
 /**
- * IDs kept per queue list, and the most a view reads. Stats with the "all" filter read that many:
- * twice the others, to rest on more than a handful of games per queue. Each queue keeps as many,
- * so that the 40 newest of the three together are always among them.
+ * IDs kept per queue list: all Riot gives in one call, which costs the same as a shorter list.
+ * Each queue keeps as many as the longest answer, so that the newest of the three together are
+ * always among them.
  */
-export const MATCH_IDS_KEPT = 40;
+export const MATCH_IDS_KEPT = MATCH_LIST_MAX;
+/** Stats with the "all" filter read twice the others, to rest on more than a handful of games per queue. */
+export const ALL_QUEUES_STATS_SIZE = 40;
+/**
+ * The most matches one list answer asks Riot for. A longer answer is cut short of what it cannot
+ * afford and says there is more: whatever size is asked, a call never costs more of the key's budget
+ * than a first page does.
+ */
+const LIST_FETCH_BUDGET = MATCH_LIST_SIZE;
 /** How far back LP readings are read for the oldest listed match. */
 const READINGS_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -78,20 +88,33 @@ async function fetchMatch(matchId: string): Promise<Match | undefined> {
   }
 }
 
-/** Stored matches first; the missing ones come from Riot and are stored for good. */
-async function loadMatches(matchIds: string[]): Promise<Match[]> {
+/**
+ * Stored matches first; the missing ones come from Riot and are stored for good. No more than
+ * `budget` of them are asked for: the list then stops before the first match left out, and is not
+ * `complete`. A match Riot no longer serves is never stored, so it is asked for again each time and
+ * takes one place of the budget: accepted, such matches are rare and the budget still holds.
+ */
+async function loadWithin(matchIds: string[], budget: number): Promise<{ matches: Match[]; complete: boolean }> {
   const stored = await repository.findMatches(matchIds);
   const known = new Set(stored.map((m) => m.matchId));
+  const missing = matchIds.filter((id) => !known.has(id));
+  const complete = missing.length <= budget;
+  const listed = complete ? matchIds : matchIds.slice(0, matchIds.indexOf(missing[budget]!));
   // When one read fails, the matches the others brought back are stored all the same: they cost
   // part of the key's budget, and the next attempt then only asks for what is still missing.
-  const answers = await Promise.allSettled(matchIds.filter((id) => !known.has(id)).map(fetchMatch));
+  const answers = await Promise.allSettled(missing.slice(0, budget).map(fetchMatch));
   const fetched = answers.flatMap((answer) => (answer.status === "fulfilled" && answer.value ? [answer.value] : []));
   await repository.insertMatches(fetched);
   const failure = answers.find((answer) => answer.status === "rejected");
   if (failure) throw failure.reason;
 
   const byId = new Map([...stored, ...fetched].map((m) => [m.matchId, m]));
-  return matchIds.flatMap((id) => byId.get(id) ?? []);
+  return { matches: listed.flatMap((id) => byId.get(id) ?? []), complete };
+}
+
+/** Every listed match, whatever it costs: for the views that count a fixed number of them. */
+async function loadMatches(matchIds: string[]): Promise<Match[]> {
+  return (await loadWithin(matchIds, Infinity)).matches;
 }
 
 /** LP changes of one ranked queue among `matches` (see lp-change.ts). */
@@ -128,7 +151,7 @@ interface MatchIds {
 /** Riot numbers the matches of a platform in the order they are created. */
 const matchNumber = (matchId: string) => Number(matchId.slice(matchId.indexOf("_") + 1));
 
-/** The last 40 match IDs of one queue: cached 5 min, else from Riot. */
+/** The last 100 match IDs of one queue: cached 5 min, else from Riot. */
 async function getQueueMatchIds(puuid: string, queue: Queue, now: number, maxAgeMs: number): Promise<MatchIds> {
   const cached = await repository.findList(puuid, queue);
   if (cached && isFresh(cached.updatedAt, maxAgeMs, now)) return cached;
@@ -161,16 +184,17 @@ async function getMatchIds(puuid: string, queue: QueueFilter, now: number, maxAg
 }
 
 /**
- * The player's last 20 matches for a queue filter. The ID list is cached
- * 5 min; match details are stored for good.
+ * The player's last `count` matches for a queue filter, fewer when they would cost Riot too many
+ * calls at once. The ID list is cached 5 min; match details are stored for good.
  */
-export async function getMatchList(puuid: string, queue: QueueFilter, now = Date.now()): Promise<MatchList> {
-  const { matches, updatedAt } = await getMatches(puuid, queue, now);
-  return { matches: await withLpChanges(puuid, matches), updatedAt };
+export async function getMatchList(puuid: string, queue: QueueFilter, count = MATCH_LIST_SIZE, now = Date.now()): Promise<MatchList> {
+  const { matchIds, updatedAt } = await getMatchIds(puuid, queue, now, MATCH_LIST_CACHE_MS);
+  const { matches, complete } = await loadWithin(matchIds.slice(0, count), LIST_FETCH_BUDGET);
+  return { matches: await withLpChanges(puuid, matches), hasMore: !complete || matchIds.length > count, updatedAt };
 }
 
 /**
- * The same last matches without LP changes, for the views computed from them (`maxAgeMs` shortens
+ * The last `size` matches without LP changes, for the views computed from them (`maxAgeMs` shortens
  * the list cache).
  */
 export async function getMatches(
@@ -186,7 +210,7 @@ export async function getMatches(
 
 /** The matches the stats views count: the last 40 with the "all" filter, the last 20 of a queue. */
 export function getStatsMatches(puuid: string, queue: QueueFilter): Promise<{ matches: Match[]; updatedAt: Date }> {
-  return getMatches(puuid, queue, Date.now(), MATCH_LIST_CACHE_MS, queue === "all" ? MATCH_IDS_KEPT : MATCH_LIST_SIZE);
+  return getMatches(puuid, queue, Date.now(), MATCH_LIST_CACHE_MS, queue === "all" ? ALL_QUEUES_STATS_SIZE : MATCH_LIST_SIZE);
 }
 
 /** The newest profile icon each of these players wears in the stored matches, whatever the queue. */

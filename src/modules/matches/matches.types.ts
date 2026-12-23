@@ -100,5 +100,7 @@ export interface MatchListItem extends Match {
 
 export interface MatchList {
   matches: MatchListItem[];
+  /** Older matches exist that a longer list would show. */
+  hasMore: boolean;
   updatedAt: Date;
 }

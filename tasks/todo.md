@@ -111,6 +111,12 @@ Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md)
   - [x] « Joué avec » avec `all` : calculé sur 40 matchs (le nombre n'est pas renvoyé : Matteo ne veut pas l'afficher) ; résumé, rôles et jours restent sur 20
   - [x] Icône d'un coéquipier : celle de son match le plus récent en base, toutes files confondues, sans appel Riot
   - [x] Tests unitaires et d'intégration, `docs/architecture.md`, `tasks/decisions.md`
+- [ ] « Charger plus de matchs », demande de Matteo du 2026-12-23 (`feat/p2-charger-plus-matchs`, par-dessus `feat/p2-toutes-trois-files`)
+  - [x] `count` (1 à 100, 20 par défaut) sur `GET /matches`, `hasMore` dans la réponse
+  - [x] 100 identifiants gardés par file au lieu de 40 (même nombre d'appels Riot)
+  - [x] Plafond de 20 matchs demandés à Riot par réponse, la liste se complète d'appel en appel
+  - [x] Tests, `docs/architecture.md`, `tasks/decisions.md`
+  - [ ] PR vers `refonte`, liée à celle du frontend, une fois `feat/p2-toutes-trois-files` fusionnée
 
 ## Phase 3 — Bascule
 
@@ -128,7 +134,7 @@ Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md)
 - /simplify puis /security-review avant chaque commit ; aucune faille relevée.
 - Écarts aux docs, notés dans leurs « Décisions » : identifiants de ligue lolesports résolus par slug au lieu d'être en config ; contrôle d'accès en `POST` (e-mail hors URL) ; « Mettre à jour » sans compteur à part (caches frais 2 min) ; région Vercel Paris.
 - Reste à faire hors de mon périmètre : configurer `LOLESPORTS_API_KEY` sur Vercel pour vérifier les formats lolesports, non testables sans clé (sans objet depuis le 2026-12-22, lolesports supprimé) ; Auth.js côté Next en phase 2.
-- Questions ouvertes reportées : pagination des matchs, file Riot partagée entre instances Vercel (`docs/architecture.md`), adaptateur Auth.js et domaine Resend (`docs/acces.md`), lien de stream (`docs/esport.md`). Les trois derniers ont été tranchés ou reportés le 2026-12-21, au lancement de la phase 2.
+- Questions ouvertes reportées : pagination des matchs (réglée le 2026-12-23, « Charger plus de matchs »), file Riot partagée entre instances Vercel (`docs/architecture.md`), adaptateur Auth.js et domaine Resend (`docs/acces.md`), lien de stream (`docs/esport.md`). Les trois derniers ont été tranchés ou reportés le 2026-12-21, au lancement de la phase 2.
 
 ### Phase 0 (2026-12-21)
 
