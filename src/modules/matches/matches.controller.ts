@@ -10,3 +10,7 @@ export const getMatchList = validate({ params: puuidParams, query: matchListQuer
 export const getMatch = validate({ params: matchIdParams }, async ({ params }, _req, res) => {
   res.json({ data: await service.getMatch(params.matchId) });
 });
+
+export const getMatchRanks = validate({ params: matchIdParams }, async ({ params }, _req, res) => {
+  res.json({ data: await service.getMatchRanks(params.matchId) });
+});

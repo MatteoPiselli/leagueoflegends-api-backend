@@ -2,7 +2,7 @@ import { AppError } from "../../../src/lib/errors";
 import { createApp } from "../../../src/create-app";
 import { MatchListModel, MatchModel } from "../../../src/modules/matches/matches.model";
 import { type Queue, QUEUE_IDS } from "../../../src/modules/matches/matches.types";
-import { LpSnapshotModel } from "../../../src/modules/ranked/ranked.model";
+import { LpSnapshotModel, RankedModel } from "../../../src/modules/ranked/ranked.model";
 import { asNext } from "../../helpers/http";
 import { useTestDatabase } from "../../helpers/mongo";
 import { matchIdsPath, matchIdsRoutes, mockRiot } from "../../helpers/riot";
@@ -283,5 +283,117 @@ describe("GET /api/matches/:matchId", () => {
     expect(missing.status).toBe(404);
     expect(missing.body.error.code).toBe("MATCH_NOT_FOUND");
     expect((await app.get("/api/matches/KR_1")).status).toBe(400);
+  });
+});
+
+describe("GET /api/matches/:matchId/ranks", () => {
+  const leaguePath = (puuid: string) => `/lol/league/v4/entries/by-puuid/${puuid}`;
+  const league = (queueType: string, tier: string, rank: string) => ({
+    queueType,
+    tier,
+    rank,
+    leaguePoints: 40,
+    wins: 12,
+    losses: 9,
+    hotStreak: false,
+  });
+  type RanksBody = { data: { ranks: unknown[]; recordedAt: string } };
+  const riot = riotMatch("EUW1_5", PUUID);
+  const [, second, third, ...others] = riot.info.participants.map((p) => p.puuid);
+  /** The match and the league entries of its players: the first Gold I, the second unranked, the third unknown to Riot. */
+  const routes: Record<string, unknown> = {
+    [matchPath("EUW1_5")]: riot,
+    [leaguePath(PUUID)]: [league("RANKED_FLEX_SR", "SILVER", "II"), league("RANKED_SOLO_5x5", "GOLD", "I")],
+    [leaguePath(second!)]: [],
+    ...Object.fromEntries(others.map((puuid) => [leaguePath(puuid), [league("RANKED_SOLO_5x5", "PLATINUM", "IV")]])),
+  };
+  const expected = [
+    { tier: "GOLD", division: "I" },
+    null,
+    null,
+    ...others.map(() => ({ tier: "PLATINUM", division: "IV" })),
+  ];
+
+  it("reads the ranks of the ten players once, then serves them from the database", async () => {
+    const get = mockRiot(routes);
+    const app = asNext(createApp());
+
+    const first = await app.get("/api/matches/EUW1_5/ranks");
+    expect(first.status).toBe(200);
+    const { data } = first.body as RanksBody;
+    expect(data.ranks).toEqual(expected);
+    expect(new Date(data.recordedAt).toISOString()).toBe(data.recordedAt);
+    expect(Object.keys(data).sort()).toEqual(["ranks", "recordedAt"]);
+    // The match and the ten players.
+    expect(get).toHaveBeenCalledTimes(11);
+    // Read through the ranked service: its cache and its LP readings are fed as usual.
+    await expect(RankedModel.countDocuments()).resolves.toBe(9);
+    await expect(LpSnapshotModel.countDocuments()).resolves.toBe(9);
+
+    // For good: even once the ranked cache is stale, Riot is not asked again.
+    await RankedModel.updateMany({}, { $set: { updatedAt: new Date(0) } }, { timestamps: false });
+    const second = await app.get("/api/matches/EUW1_5/ranks");
+    expect(second.body.data).toEqual(first.body.data);
+    expect(get).toHaveBeenCalledTimes(11);
+  });
+
+  it("reads Flex ranks for a Flex match", async () => {
+    mockRiot({ ...routes, [matchPath("EUW1_5")]: riotMatch("EUW1_5", PUUID, { queueId: 440 }) });
+    const res = await asNext(createApp()).get("/api/matches/EUW1_5/ranks");
+    expect(res.body.data.ranks).toEqual([{ tier: "SILVER", division: "II" }, ...others.map(() => null), null, null]);
+  });
+
+  it("gives the ranks with the match afterwards, in its detail and in the list, and not before", async () => {
+    mockRiot({ ...routes, ...soloIds(["EUW1_5"]) });
+    const app = asNext(createApp());
+
+    const before = await app.get("/api/matches/EUW1_5");
+    expect(before.body.data).not.toHaveProperty("ranks");
+    expect(before.body.data).not.toHaveProperty("ranksAt");
+
+    const { recordedAt } = ((await app.get("/api/matches/EUW1_5/ranks")).body as RanksBody).data;
+    const detail = await app.get("/api/matches/EUW1_5");
+    expect(detail.body.data).toMatchObject({ ranks: expected, ranksAt: recordedAt });
+    const list = await app.get(`/api/summoners/${PUUID}/matches`);
+    expect(list.body.data.matches[0]).toMatchObject({ matchId: "EUW1_5", ranks: expected, ranksAt: recordedAt });
+  });
+
+  it("keeps the first ranks stored when two requests come at once", async () => {
+    mockRiot(routes);
+    const app = asNext(createApp());
+    const [a, b] = await Promise.all([app.get("/api/matches/EUW1_5/ranks"), app.get("/api/matches/EUW1_5/ranks")]);
+    expect(a.status).toBe(200);
+    expect(b.body.data).toEqual(a.body.data);
+  });
+
+  it("stores nothing when Riot fails for one player, and reads only what the ranked cache lacks next time", async () => {
+    const busy = new AppError(503, "RIOT_RATE_LIMITED", "Riot API is busy, try again later");
+    mockRiot({ ...routes, [leaguePath(PUUID)]: busy });
+    const app = asNext(createApp());
+
+    const failed = await app.get("/api/matches/EUW1_5/ranks");
+    expect(failed.status).toBe(503);
+    expect(failed.body.error.code).toBe("RIOT_RATE_LIMITED");
+    const stored = await MatchModel.findOne({ matchId: "EUW1_5" }).lean().orFail();
+    expect(stored).not.toHaveProperty("ranks");
+    expect(stored).not.toHaveProperty("ranksAt");
+    expect((await app.get("/api/matches/EUW1_5")).body.data).not.toHaveProperty("ranks");
+
+    const get = mockRiot(routes);
+    get.mockClear();
+    const retried = await app.get("/api/matches/EUW1_5/ranks");
+    expect(retried.body.data.ranks).toEqual(expected);
+    // The player that failed, and the one Riot does not know: a 404 is never cached.
+    expect(get.mock.calls.map(([, path]) => path).sort()).toEqual([leaguePath(PUUID), leaguePath(third!)].sort());
+  });
+
+  it("answers 404 for an unknown match and 400 for a malformed ID", async () => {
+    const get = mockRiot({});
+    const app = asNext(createApp());
+    const missing = await app.get("/api/matches/EUW1_404/ranks");
+    expect(missing.status).toBe(404);
+    expect(missing.body.error.code).toBe("MATCH_NOT_FOUND");
+    expect(get).toHaveBeenCalledTimes(1);
+    expect((await app.get("/api/matches/KR_1/ranks")).status).toBe(400);
   });
 });

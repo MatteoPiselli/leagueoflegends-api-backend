@@ -48,6 +48,7 @@ Toutes demandent `X-Internal-Token`. Réponse `{ data }`, ou `{ error: { code, m
 | `GET /api/summoners/:puuid/insights?queue=` | résumé, rôles, « Joué avec », bilan par jour |
 | `POST /api/summoners/:puuid/refresh` | bouton « Mettre à jour » |
 | `GET /api/matches/:matchId` | détail d'un match |
+| `GET /api/matches/:matchId/ranks` | rangs des joueurs d'un match, relevés à la première demande puis gardés avec le match |
 | `GET /api/esport/:league/schedule` | matchs à venir et résultats esport, par Leaguepedia |
 | `POST /internal/access/check` | contrôle d'accès, appelé par Auth.js |
 | `GET`, `POST /internal/access/entries`, `DELETE /internal/access/entries/:id` | liste d'invitations, réservée au propriétaire |
