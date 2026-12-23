@@ -106,18 +106,18 @@ Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.0, Jest 30 + ts-jest 29, Super
 
 ### Module refresh (« Mettre à jour »)
 
-`POST /api/summoners/:puuid/refresh` rafraîchit le profil, le classé (avec un relevé de LP), les maîtrises et les quatre listes de matchs (toutes, Solo/Duo, Flex, Normal). Réponse : `{ summoner, ranked, masteries }`, ce qu'affiche l'en-tête du profil ; le front recharge ensuite les autres vues, qui lisent le cache tout juste rempli.
+`POST /api/summoners/:puuid/refresh` rafraîchit le profil, le classé (avec un relevé de LP), les maîtrises et les trois listes de matchs (Solo/Duo, Flex, Normal), dont le filtre « toutes » est la réunion. Réponse : `{ summoner, ranked, masteries }`, ce qu'affiche l'en-tête du profil ; le front recharge ensuite les autres vues, qui lisent le cache tout juste rempli.
 
 - Le délai de 2 minutes ne passe pas par un compteur à part : pendant le rafraîchissement, chaque cache n'est jugé frais que s'il a moins de 2 minutes. Un second clic dans ce délai répond avec les mêmes données sans appeler Riot, et sans erreur à gérer côté front.
 - Le profil est lu en premier : un PUUID inconnu s'arrête là (404 `SUMMONER_NOT_FOUND`).
-- La liste « toutes files » passe avant les trois autres, pour que les nouveaux matchs soient demandés une seule fois à Riot.
-- Au pire 8 appels Riot plus les nouveaux matchs, pour un joueur toutes les 2 minutes ; la file d'attente du client Riot absorbe le reste.
+- Un match n'appartient qu'à une file : les trois listes se lisent en même temps sans qu'un match soit demandé deux fois à Riot.
+- Au pire 7 appels Riot plus les nouveaux matchs, pour un joueur toutes les 2 minutes ; la file d'attente du client Riot absorbe le reste.
 
 ### Données dérivées
 
 Tout est calculé à partir des matchs déjà en base, sans appel Riot en plus :
 
-- **Stats par champion** : 20 derniers matchs de la file choisie (Solo/Duo, Flex, Normal), ou 40 derniers toutes files confondues. Chaque match n'est demandé qu'une fois à Riot (`matchId` unique).
+- **Stats par champion** : 20 derniers matchs de la file choisie (Solo/Duo, Flex, Normal), ou 40 derniers de ces trois files réunies. Chaque match n'est demandé qu'une fois à Riot (`matchId` unique).
 - **Résumé** : winrate, KDA, CS/min, série en cours sur les 20 derniers matchs.
 - **Performance par rôle** et **« Joué avec »** (partenaires fréquents parmi les coéquipiers).
 - **Regroupement par jour** avec le bilan V/D.
@@ -202,7 +202,8 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 | `GET /api/summoners/:puuid/matches?queue=all\|solo\|flex\|normal` | 20 derniers matchs, du plus récent au plus ancien |
 | `GET /api/matches/:matchId` | un match (`EUW1_…`) |
 
-- La liste des identifiants (`match-v5 /by-puuid/{puuid}/ids`, europe) est mise en cache 5 min par joueur et par filtre (`match_lists`). Files : Solo/Duo 420, Flex 440, Normal 400 (draft).
+- La liste des identifiants (`match-v5 /by-puuid/{puuid}/ids`, europe) est mise en cache 5 min par joueur et par file (`match_lists`), 40 identifiants par file. Files : Solo/Duo 420, Flex 440, Normal 400 (draft).
+- `all` veut dire Solo/Duo, Flex et Normal réunis, rien d'autre : ni ARAM, ni Arena, ni mode temporaire. Riot n'a pas ce filtre, donc la liste `all` n'est pas demandée : c'est la réunion des trois listes de file, triée par numéro de match (Riot numérote dans l'ordre de création), les 40 plus récents gardés. Elle a l'âge de la plus ancienne des trois, et rien n'est enregistré pour elle. Chaque file garde 40 identifiants pour que ces 40 soient toujours les bons, même quand une seule file les fournit tous.
 - Le détail d'un match est stocké pour toujours (`matches`, `matchId` unique) : seuls les matchs absents de la base sont demandés à Riot, en parallèle, dans la limite de la file du client Riot. L'écriture (`$setOnInsert`) supporte deux requêtes simultanées.
 - Chaque match garde les 10 participants avec les champs affichés (Riot ID, icône de profil (`null` pour les matchs enregistrés avant le 2026-12-23 que le rattrapage n'a pas repris), champion, rôle, KDA, CS, or, dégâts, vision, objets, sorts, rune principale, arbre secondaire) et un indicateur `remake`.
 - Chaque match Solo/Duo ou Flex de la liste reçoit `lpChange` quand il est certain (voir « LP par match »).
@@ -212,18 +213,19 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 
 `GET /api/summoners/:puuid/champion-stats?queue=all|solo|flex|normal` (Solo/Duo par défaut) renvoie `{ data: { queue, games, champions, updatedAt } }`.
 
-- Calculé sur les 20 derniers matchs de la file, ou sur les 40 derniers de toutes les files avec `all` (les modes sans classement comme l'ARAM comptent alors aussi), obtenus par le service matches : aucun appel Riot en plus de la liste et des matchs absents.
+- Calculé sur les 20 derniers matchs de la file, ou sur les 40 derniers de Solo/Duo, Flex et Normal réunis avec `all` (l'ARAM et les autres modes ne comptent pas), obtenus par le service matches : aucun appel Riot en plus de la liste et des matchs absents.
 - Par champion : parties, victoires, défaites, winrate (%), moyennes de kills, morts et assists, KDA `(K + A) / M` sur l'ensemble (`null` sans mort, affiché « Parfait »), CS par minute.
 - Tri : le plus joué d'abord, puis le meilleur winrate. Les remakes ne comptent pas.
 - Les briques communes sont dans `modules/matches/played-games.ts` (`playedGames` : parties comptées du joueur, sans remake ; `gameStats` : V/D, winrate, moyennes, KDA, CS/min ; `groupBy`) et `lib/stats.ts` (arrondis). Elles servent aussi au résumé du profil. Le service lit les matchs par `getMatches`, sans le calcul des LP.
 
 ### Module profile-insights
 
-`GET /api/summoners/:puuid/insights?queue=all|solo|flex|normal` (toutes files par défaut) renvoie `{ data: { queue, summary, byRole, playedWith, byDay, updatedAt } }`, calculé sur les 20 derniers matchs du filtre, sans appel Riot en plus.
+`GET /api/summoners/:puuid/insights?queue=all|solo|flex|normal` (toutes files par défaut) renvoie `{ data: { queue, summary, byRole, playedWith, playedWithGames, byDay, updatedAt } }`. `summary`, `byRole` et `byDay` portent sur les 20 derniers matchs du filtre ; `playedWith` aussi, sauf avec `all` où il porte sur 40. Aucun appel Riot en plus de la liste et des matchs absents.
 
 - `summary` : V/D, winrate, moyennes K/D/A, KDA, CS/min et `streak` (série en cours depuis le match le plus récent, `{ result: "win" | "loss", count }`, `null` sans partie).
 - `byRole` : mêmes stats par poste (`TOP`, `JUNGLE`, `MIDDLE`, `BOTTOM`, `UTILITY`), le plus joué d'abord ; les parties sans poste sont ignorées.
-- `playedWith` : coéquipiers (même équipe, pas les adversaires) vus dans au moins 2 parties, avec le bilan commun ; 5 au plus, le plus fréquent d'abord ; Riot ID le plus récent, et `profileIconId` du match commun le plus récent qui en a un (`null` sinon).
+- `playedWith` : coéquipiers (même équipe, pas les adversaires) vus dans au moins 2 parties, avec le bilan commun ; 5 au plus, le plus fréquent d'abord ; Riot ID le plus récent. `profileIconId` est l'icône que le coéquipier porte dans son match le plus récent en base qui en a une, quelle que soit la file et quel que soit le joueur pour qui le match a été enregistré (`null` sinon) : la même sous tous les filtres, lue en base sans appel Riot, un seul match lu par coéquipier (index `participants.puuid`, `endedAt`). Ce n'est pas forcément son icône du jour, Riot n'est pas interrogé pour elle.
+- `playedWithGames` : nombre de parties sur lesquelles `playedWith` a été compté (remakes exclus), 40 au plus avec `all`, 20 au plus sinon.
 - `byDay` : parties regroupées par jour, coupé à minuit heure de Paris, jour le plus récent d'abord, avec le bilan V/D et les `matchId` du jour.
 - Remakes exclus partout.
 
@@ -281,6 +283,9 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-23 — Matchs : l'icône de profil de chaque participant (`profileIcon` de Riot) est gardée dans `participants.profileIconId`, `null` pour les matchs enregistrés avant. « Joué avec » rend l'icône du match commun le plus récent qui en a une.
 - 2026-12-23 — À la demande de Matteo, les champions « toutes files » portent sur 40 matchs au lieu de 20 : la liste `all` garde 40 identifiants, les autres vues (liste des matchs, insights, refresh) lisent les 20 premiers. Coût : un joueur jamais vu demande 20 matchs de plus à Riot, soit 42 appels (compte, liste, 40 matchs) sur les 100 permis par 2 minutes ; deux joueurs nouveaux d'affilée passent, le troisième reçoit un 503 `RIOT_RATE_LIMITED` et doit réessayer. Les matchs reçus avant l'échec sont enregistrés quand même : le nouvel essai ne redemande que ceux qui manquent.
 - 2026-12-23 — Rattrapage unique des icônes de profil : `src/scripts/backfill-profile-icons.ts` relit chez Riot les matchs enregistrés sans icône, un appel toutes les 2,5 s (la moitié du budget de la clé au plus), et réécrit leurs participants. C'est la seule écriture sur un match déjà enregistré. Se lance avec `yarn build` puis `node --env-file=.env dist/scripts/backfill-profile-icons.js` ; peut être interrompu et relancé. Un match en échec est nommé et laissé pour un lancement suivant ; cinq échecs de suite arrêtent le script.
+- 2026-12-23 — À la demande de Matteo, le filtre « toutes » ne réunit que Solo/Duo, Flex et Normal, pour tout le profil (liste des matchs, champions, résumé, rôles, jours, « Joué avec ») : l'ARAM, l'Arena et les autres modes n'y sont plus. La liste `all` est la réunion des trois listes de file, qui gardent 40 identifiants chacune ; le rafraîchissement lit trois listes au lieu de quatre. Remplace « les modes sans classement comptent aussi » du même jour. Les documents `all` déjà présents dans `match_lists` ne sont plus lus.
+- 2026-12-23 — À la demande de Matteo, « Joué avec » porte sur 40 matchs avec « toutes » (20 par file sinon) et le dit dans `playedWithGames` ; résumé, rôles et jours restent sur 20.
+- 2026-12-23 — À la demande de Matteo, l'icône d'un coéquipier dans « Joué avec » est celle de son match le plus récent en base, toutes files confondues, et non plus celle du dernier match commun de la vue : la vue Normal montrait des icônes plus anciennes que la vue Flex pour le même joueur. Écarté : demander l'icône du jour à Riot, jusqu'à 5 appels par affichage sur les 100 permis par 2 minutes.
 
 ## Questions ouvertes
 

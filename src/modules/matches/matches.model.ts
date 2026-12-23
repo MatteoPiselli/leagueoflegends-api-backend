@@ -41,6 +41,8 @@ const matchSchema = new Schema({
 });
 // A player's matches, newest first: LP rule, champion stats and insights.
 matchSchema.index({ "participants.puuid": 1, queueId: 1, endedAt: -1 });
+// A player's newest match whatever the queue: the icon of a teammate in "Played with".
+matchSchema.index({ "participants.puuid": 1, endedAt: -1 });
 
 export type MatchDoc = InferSchemaType<typeof matchSchema>;
 export const MatchModel = model("Match", matchSchema);

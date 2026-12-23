@@ -11,16 +11,19 @@ export interface RoleStats extends GameStats {
   role: string;
 }
 
-/** A teammate met in several of the player's games. */
-export interface Teammate {
+/** A teammate met in several of the player's games, with the record of those games. */
+export interface SharedGames {
   puuid: string;
   gameName: string;
   tagLine: string;
-  /** From the newest shared match that carries one; `null` when none does. */
-  profileIconId: number | null;
   games: number;
   wins: number;
   winrate: number;
+}
+
+export interface Teammate extends SharedGames {
+  /** From the teammate's newest stored match that carries one, whatever the queue; `null` when none does. */
+  profileIconId: number | null;
 }
 
 /** The player's games of one day (Europe/Paris), newest day first. */
@@ -32,15 +35,18 @@ export interface DayRecord {
   matchIds: string[];
 }
 
-/** The views computed from the matches. */
+/** The views computed from the matches alone. */
 export interface InsightsBody {
   summary: GameStats & { streak: Streak | null };
   byRole: RoleStats[];
-  playedWith: Teammate[];
+  playedWith: SharedGames[];
+  /** Games `playedWith` was counted on: up to 40 with the "all" filter, up to 20 otherwise. */
+  playedWithGames: number;
   byDay: DayRecord[];
 }
 
-export interface ProfileInsights extends InsightsBody {
+export interface ProfileInsights extends Omit<InsightsBody, "playedWith"> {
   queue: QueueFilter;
+  playedWith: Teammate[];
   updatedAt: Date;
 }

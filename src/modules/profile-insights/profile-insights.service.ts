@@ -1,8 +1,8 @@
 import { winrate } from "../../lib/stats";
-import { getMatches } from "../matches/matches.service";
+import { getLatestProfileIcons, getStatsMatches, MATCH_LIST_SIZE } from "../matches/matches.service";
 import type { Match, QueueFilter } from "../matches/matches.types";
 import { gameStats, groupBy, type PlayedGame, playedGames } from "../matches/played-games";
-import type { DayRecord, InsightsBody, ProfileInsights, RoleStats, Streak, Teammate } from "./profile-insights.types";
+import type { DayRecord, InsightsBody, ProfileInsights, RoleStats, SharedGames, Streak } from "./profile-insights.types";
 
 /** A teammate needs this many shared games to appear in "Played with". */
 export const MIN_SHARED_GAMES = 2;
@@ -30,15 +30,13 @@ export function byRole(games: PlayedGame[]): RoleStats[] {
 }
 
 /** Teammates (same team, not opponents) met at least twice, most frequent first. */
-export function playedWith(games: PlayedGame[]): Teammate[] {
-  const mates = new Map<string, Omit<Teammate, "winrate">>();
+export function playedWith(games: PlayedGame[]): SharedGames[] {
+  const mates = new Map<string, Omit<SharedGames, "winrate">>();
   for (const { match, me } of games) {
     for (const p of match.participants) {
       if (p.teamId !== me.teamId || p.puuid === me.puuid) continue;
       // Games come newest first: the first Riot ID seen is the current one.
-      const mate = mates.get(p.puuid) ?? { puuid: p.puuid, gameName: p.gameName, tagLine: p.tagLine, profileIconId: null, games: 0, wins: 0 };
-      // Older stored matches have no icon: the newest one that has it wins.
-      mate.profileIconId ??= p.profileIconId;
+      const mate = mates.get(p.puuid) ?? { puuid: p.puuid, gameName: p.gameName, tagLine: p.tagLine, games: 0, wins: 0 };
       mate.games++;
       if (me.win) mate.wins++;
       mates.set(p.puuid, mate);
@@ -58,18 +56,31 @@ export function byDay(games: PlayedGame[]): DayRecord[] {
   });
 }
 
+/**
+ * Summary, roles and days rest on the first 20 matches; teammates on all the matches given, which
+ * are 40 with the "all" filter.
+ */
 export function computeInsights(puuid: string, matches: Match[]): InsightsBody {
-  const games = playedGames(puuid, matches);
+  const games = playedGames(puuid, matches.slice(0, MATCH_LIST_SIZE));
+  const teamGames = playedGames(puuid, matches);
   return {
     summary: { ...gameStats(games), streak: currentStreak(games) },
     byRole: byRole(games),
-    playedWith: playedWith(games),
+    playedWith: playedWith(teamGames),
+    playedWithGames: teamGames.length,
     byDay: byDay(games),
   };
 }
 
-/** Everything derived from the last 20 matches of a queue filter, without extra Riot calls. */
+/**
+ * Everything derived from the last matches of a queue filter, without extra Riot calls beyond the
+ * matches themselves. Each teammate wears the icon of their newest stored match, whatever its queue:
+ * the same one under every filter.
+ */
 export async function getInsights(puuid: string, queue: QueueFilter): Promise<ProfileInsights> {
-  const { matches, updatedAt } = await getMatches(puuid, queue);
-  return { queue, ...computeInsights(puuid, matches), updatedAt };
+  const { matches, updatedAt } = await getStatsMatches(puuid, queue);
+  const insights = computeInsights(puuid, matches);
+  const icons = await getLatestProfileIcons(insights.playedWith.map((mate) => mate.puuid));
+  const playedWith = insights.playedWith.map((mate) => ({ ...mate, profileIconId: icons.get(mate.puuid) ?? null }));
+  return { queue, ...insights, playedWith, updatedAt };
 }

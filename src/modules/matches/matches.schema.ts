@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { QUEUE_IDS } from "./matches.types";
+import { QUEUES } from "./matches.types";
 
 export const matchListQuery = z.object({
-  queue: z.enum(["all", ...(Object.keys(QUEUE_IDS) as (keyof typeof QUEUE_IDS)[])]).default("all"),
+  queue: z.enum(["all", ...QUEUES]).default("all"),
 });
 
 /** EUW match IDs look like `EUW1_7212345678`. */

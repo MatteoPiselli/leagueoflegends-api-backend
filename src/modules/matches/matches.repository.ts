@@ -1,6 +1,6 @@
 import { type MatchDoc, MatchListModel, type MatchListDoc, MatchModel } from "./matches.model";
 import type { PlayedMatch } from "./lp-change";
-import type { Match, Participant, QueueFilter } from "./matches.types";
+import type { Match, Participant, Queue } from "./matches.types";
 
 function toParticipant(p: MatchDoc["participants"][number]): Participant {
   return {
@@ -41,12 +41,12 @@ function toMatch(doc: MatchDoc): Match {
   };
 }
 
-export async function findList(puuid: string, queue: QueueFilter): Promise<{ matchIds: string[]; updatedAt: Date } | null> {
+export async function findList(puuid: string, queue: Queue): Promise<{ matchIds: string[]; updatedAt: Date } | null> {
   const doc = await MatchListModel.findOne({ puuid, queue }).lean<MatchListDoc>().exec();
   return doc && { matchIds: [...doc.matchIds], updatedAt: doc.updatedAt };
 }
 
-export async function saveList(puuid: string, queue: QueueFilter, matchIds: string[]): Promise<Date> {
+export async function saveList(puuid: string, queue: Queue, matchIds: string[]): Promise<Date> {
   const doc = await MatchListModel.findOneAndUpdate(
     { puuid, queue },
     { $set: { matchIds } },
@@ -91,6 +91,31 @@ export async function findPlayed(puuid: string, queueId: number, from: Date, to:
     .lean<Pick<MatchDoc, "matchId" | "endedAt" | "participants">[]>()
     .exec();
   return docs.map((doc) => ({ matchId: doc.matchId, endedAt: doc.endedAt, win: doc.participants[0]?.win ?? false }));
+}
+
+/**
+ * The profile icon each of these players wears in their newest stored match that has one, whatever
+ * the queue and whoever the match was stored for. A player without any is absent.
+ */
+export async function findLatestIcons(puuids: string[]): Promise<Map<string, number>> {
+  // One match read per player, however many are stored: the index gives the newest first.
+  const found = await Promise.all(
+    puuids.map((puuid) =>
+      MatchModel.findOne(
+        { participants: { $elemMatch: { puuid, profileIconId: { $ne: null } } } },
+        { participants: { $elemMatch: { puuid } } },
+      )
+        .sort({ endedAt: -1 })
+        .lean<Pick<MatchDoc, "participants">>()
+        .exec(),
+    ),
+  );
+  const icons = new Map<string, number>();
+  for (const doc of found) {
+    const player = doc?.participants[0];
+    if (player && player.profileIconId != null) icons.set(player.puuid, player.profileIconId);
+  }
+  return icons;
 }
 
 /** IDs of the stored matches where a player has no profile icon: those stored before it was kept. */

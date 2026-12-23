@@ -86,9 +86,12 @@ export interface Match {
   participants: Participant[];
 }
 
-/** Queue filter of the match list. */
+/** The queues the app counts, with their Riot IDs. */
 export const QUEUE_IDS = { solo: 420, flex: 440, normal: 400 } as const;
-export type QueueFilter = keyof typeof QUEUE_IDS | "all";
+export type Queue = keyof typeof QUEUE_IDS;
+export const QUEUES = Object.keys(QUEUE_IDS) as Queue[];
+/** Queue filter of the match list: one queue, or "all" for these three together and no other mode. */
+export type QueueFilter = Queue | "all";
 
 /** A match in a player's list, with the LP it gave when it is certain. */
 export interface MatchListItem extends Match {
