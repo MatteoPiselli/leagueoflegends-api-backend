@@ -27,3 +27,7 @@ Format : **Contexte** → **Erreur** → **Règle**.
 **Contexte** : PR backend des champions sur 40 matchs (phase 2, 2026-12-23).
 **Erreur** : tests, commit et push enchaînés par `;` dans une même commande : un test rouge n'a pas empêché le commit ni le push. Vu aussitôt et corrigé avant la fusion.
 **Règle** : enchaîner les contrôles et le commit par `&&`, jamais par `;`, et lire la ligne « Tests » avant toute commande qui pousse.
+
+**Contexte** : après une fusion backend, Matteo relance `yarn start` (2026-12-23, « Charger plus de matchs »).
+**Erreur** : je lui ai dit « git pull puis redémarre le backend » ; `yarn start` lance `dist/` déjà compilé, donc l'ancien code.
+**Règle** : quand je dis comment voir un changement backend en local, donner la commande complète : `yarn build` puis `yarn start`, ou `yarn dev`. Regarder dans son terminal quelle commande il utilise avant de répondre.
