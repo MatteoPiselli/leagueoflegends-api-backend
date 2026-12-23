@@ -7,7 +7,7 @@ Sur l'accueil, pour la ligue choisie (LEC, LCS, LCK, LPL, LCP, compétitions int
 1. prochains matchs, regroupés par jour ;
 2. derniers résultats avec le score de la série.
 
-Il n'y a ni bandeau « En direct » ni classement : voir la décision du 2026-12-22.
+Il n'y a ni bandeau « En direct » ni classement : voir les décisions du 2026-12-22 et du 2026-12-23.
 
 ## Source
 
@@ -63,7 +63,8 @@ La réponse porte aussi `league`, `stale` et `updatedAt`. Un match vaut `{ id, l
 - 2026-12-22 — À la demande de Matteo : LFL retirée, LPL et Esports World Cup (`ewc`, dans International) ajoutées, ordre LEC, LCS, LCK, LPL, LCP, International.
 - 2026-12-22 — Sigles et logos lus sur Leaguepedia : sans clé lolesports, aucun logo n'arrivait. L'hébergeur d'images du wiki refuse les clients sans navigateur (403 pour `node`), donc le frontend affiche ces vignettes sans passer par l'optimiseur d'images de Next.
 - 2026-12-22 — À la demande de Matteo : lolesports supprimé, Leaguepedia seule source. Cela annule les décisions du 2026-12-21 sur la source lolesports, sa clé, le secours et le lien de stream. Le direct et le classement, que seul lolesports donnait, sortent de l'API (`/live` et `/:league/standings` supprimées) ; `LOLESPORTS_API_KEY` et le champ `source` des réponses disparaissent.
+- 2026-12-23 — Pas de classement : Matteo ne veut pas le reconstruire à partir de la table Cargo `Standings` de Leaguepedia. Le bloc esport s'en tient au calendrier et aux résultats.
 
 ## Questions ouvertes
 
-- Classement : Leaguepedia a une table Cargo `Standings`. Le reconstruire à partir d'elle reste possible, si Matteo le demande.
+_Aucune pour l'instant._

@@ -34,3 +34,4 @@ SummonerFinder : app **privée** de recherche d'un joueur League of Legends EUW 
 | 2026-12-21 | Session de 30 jours, accès revérifié toutes les 2 minutes au plus | [acces.md](../docs/acces.md) |
 | 2026-12-21 | « Regarder le stream » pointe vers lolesports.com | [esport.md](../docs/esport.md) |
 | 2026-12-22 | lolesports supprimé, Leaguepedia seule source esport ; plus de direct ni de classement. Annule « via lolesports », « Secours Leaguepedia » et « Regarder le stream » | [esport.md](../docs/esport.md) |
+| 2026-12-23 | Pas de classement esport, même à partir de Leaguepedia : calendrier et résultats seulement | [esport.md](../docs/esport.md) |
