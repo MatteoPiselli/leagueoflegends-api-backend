@@ -199,11 +199,13 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 
 | Route | Rôle |
 |---|---|
-| `GET /api/summoners/:puuid/matches?queue=all\|solo\|flex\|normal` | 20 derniers matchs, du plus récent au plus ancien |
+| `GET /api/summoners/:puuid/matches?queue=all\|solo\|flex\|normal&count=1…100` | derniers matchs, du plus récent au plus ancien : 20 sans `count`, 100 au plus ; `hasMore` dit s'il en existe de plus anciens, dans la limite de 100 |
 | `GET /api/matches/:matchId` | un match (`EUW1_…`) |
 
-- La liste des identifiants (`match-v5 /by-puuid/{puuid}/ids`, europe) est mise en cache 5 min par joueur et par file (`match_lists`), 40 identifiants par file. Files : Solo/Duo 420, Flex 440, Normal 400 (draft).
-- `all` veut dire Solo/Duo, Flex et Normal réunis, rien d'autre : ni ARAM, ni Arena, ni mode temporaire. Riot n'a pas ce filtre, donc la liste `all` n'est pas demandée : c'est la réunion des trois listes de file, triée par numéro de match (Riot numérote dans l'ordre de création), les 40 plus récents gardés. Elle a l'âge de la plus ancienne des trois, et rien n'est enregistré pour elle. Chaque file garde 40 identifiants pour que ces 40 soient toujours les bons, même quand une seule file les fournit tous.
+- La liste des identifiants (`match-v5 /by-puuid/{puuid}/ids`, europe) est mise en cache 5 min par joueur et par file (`match_lists`), 100 identifiants par file : c'est le plus que Riot donne en un appel, et un appel coûte autant pour 100 que pour 40. Files : Solo/Duo 420, Flex 440, Normal 400 (draft).
+- « Charger plus de matchs » passe par `count` : le frontend demande 30, 40… jusqu'à 100. La liste d'identifiants est déjà en cache, donc un clic ne coûte que les matchs pas encore en base (10 d'habitude).
+- Une réponse ne demande jamais plus de 20 matchs à Riot (`LIST_FETCH_BUDGET`) : si la taille demandée en exigerait davantage (adresse écrite à la main, base vide), la liste s'arrête avant le premier match qu'elle ne peut pas payer et répond `hasMore: true`. L'appel suivant avance de 20. Le budget de la clé (100 appels par 2 minutes) ne peut donc pas partir en une requête. Les vues de statistiques gardent leur taille fixe (20, ou 40 pour `all`) et ne passent pas par ce plafond.
+- `all` veut dire Solo/Duo, Flex et Normal réunis, rien d'autre : ni ARAM, ni Arena, ni mode temporaire. Riot n'a pas ce filtre, donc la liste `all` n'est pas demandée : c'est la réunion des trois listes de file, triée par numéro de match (Riot numérote dans l'ordre de création), les 100 plus récents gardés. Elle a l'âge de la plus ancienne des trois, et rien n'est enregistré pour elle. Chaque file garde 100 identifiants pour que les 100 premiers de la réunion soient toujours les bons, même quand une seule file les fournit tous.
 - Le détail d'un match est stocké pour toujours (`matches`, `matchId` unique) : seuls les matchs absents de la base sont demandés à Riot, en parallèle, dans la limite de la file du client Riot. L'écriture (`$setOnInsert`) supporte deux requêtes simultanées.
 - Chaque match garde les 10 participants avec les champs affichés (Riot ID, icône de profil (`null` pour les matchs enregistrés avant le 2026-12-23 que le rattrapage n'a pas repris), champion, rôle, KDA, CS, or, dégâts, vision, objets, sorts, rune principale, arbre secondaire) et un indicateur `remake`.
 - Chaque match Solo/Duo ou Flex de la liste reçoit `lpChange` quand il est certain (voir « LP par match »).
@@ -285,8 +287,8 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-23 — À la demande de Matteo, le filtre « toutes » ne réunit que Solo/Duo, Flex et Normal, pour tout le profil (liste des matchs, champions, résumé, rôles, jours, « Joué avec ») : l'ARAM, l'Arena et les autres modes n'y sont plus. La liste `all` est la réunion des trois listes de file, qui gardent 40 identifiants chacune ; le rafraîchissement lit trois listes au lieu de quatre. Remplace « les modes sans classement comptent aussi » du même jour. Les documents `all` déjà présents dans `match_lists` ne sont plus lus.
 - 2026-12-23 — À la demande de Matteo, « Joué avec » porte sur 40 matchs avec « toutes » (20 par file sinon) ; résumé, rôles et jours restent sur 20.
 - 2026-12-23 — À la demande de Matteo, l'icône d'un coéquipier dans « Joué avec » est celle de son match le plus récent en base, toutes files confondues, et non plus celle du dernier match commun de la vue : la vue Normal montrait des icônes plus anciennes que la vue Flex pour le même joueur. Écarté : demander l'icône du jour à Riot, jusqu'à 5 appels par affichage sur les 100 permis par 2 minutes.
+- 2026-12-23 — À la demande de Matteo, la liste des matchs se prolonge (« Charger plus de matchs ») : `count` de 1 à 100 sur `/matches`, 100 identifiants gardés par file, `hasMore` dans la réponse, et jamais plus de 20 matchs demandés à Riot par réponse, pour ménager le quota de la clé. Remplace « pagination non prévue en V1 ».
 
 ## Questions ouvertes
 
-- Pagination de la liste des matchs (« voir plus ») : non prévue en V1, la liste s'arrête aux 20 derniers matchs.
 - File Riot partagée entre instances : faut-il un compteur commun (MongoDB) ou lire les en-têtes `X-App-Rate-Limit-Count` de Riot pour suivre le vrai budget ? À trancher si des 429 apparaissent en production ou avec une clé de production.

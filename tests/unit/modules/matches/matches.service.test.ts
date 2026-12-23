@@ -1,5 +1,5 @@
 import { toMatch } from "../../../../src/modules/matches/matches.service";
-import { matchIdParams, matchListQuery } from "../../../../src/modules/matches/matches.schema";
+import { matchIdParams, matchListQuery, queueQuery } from "../../../../src/modules/matches/matches.schema";
 import { riotMatch } from "../../../helpers/riot-match";
 
 const PUUID = "p".repeat(78);
@@ -54,8 +54,14 @@ describe("toMatch", () => {
 
 describe("schemas", () => {
   it("defaults the queue filter to all and refuses unknown queues", () => {
-    expect(matchListQuery.parse({})).toEqual({ queue: "all" });
+    expect(queueQuery.parse({})).toEqual({ queue: "all" });
+    expect(queueQuery.safeParse({ queue: "aram" }).success).toBe(false);
     expect(matchListQuery.safeParse({ queue: "aram" }).success).toBe(false);
+  });
+
+  it("lists 20 matches by default, and reads the count from the address as a number", () => {
+    expect(matchListQuery.parse({})).toEqual({ queue: "all", count: 20 });
+    expect(matchListQuery.parse({ queue: "flex", count: "30" })).toEqual({ queue: "flex", count: 30 });
   });
 
   it("accepts EUW match IDs only", () => {

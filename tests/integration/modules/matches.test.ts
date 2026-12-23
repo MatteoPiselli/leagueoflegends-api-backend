@@ -165,6 +165,95 @@ describe("GET /api/summoners/:puuid/matches", () => {
     expect(lp).toEqual({ EUW1_4: undefined, EUW1_3: undefined, EUW1_2: 21 });
   });
 
+  describe("with a count", () => {
+    const ids = (length: number) => Array.from({ length }, (_, i) => `EUW1_${length - i}`);
+    const matches = (list: string[]) => Object.fromEntries(list.map((id) => [matchPath(id), riotMatch(id, PUUID)]));
+    const listed = (body: unknown) => (body as { data: { matches: { matchId: string }[] } }).data.matches.map((m) => m.matchId);
+
+    it("lists 20 matches unless more are asked for, and says when older ones exist", async () => {
+      const all = ids(35);
+      mockRiot({ ...soloIds(all), ...matches(all) });
+      const app = asNext(createApp());
+
+      const first = await app.get(`/api/summoners/${PUUID}/matches`);
+      expect(listed(first.body)).toEqual(all.slice(0, 20));
+      expect(first.body.data.hasMore).toBe(true);
+
+      const more = await app.get(`/api/summoners/${PUUID}/matches?count=30`);
+      expect(listed(more.body)).toEqual(all.slice(0, 30));
+      expect(more.body.data.hasMore).toBe(true);
+
+      const whole = await app.get(`/api/summoners/${PUUID}/matches?count=40`);
+      expect(listed(whole.body)).toEqual(all);
+      expect(whole.body.data.hasMore).toBe(false);
+    });
+
+    it("asks Riot only for the matches a longer list adds", async () => {
+      const all = ids(35);
+      const get = mockRiot({ ...soloIds(all), ...matches(all) });
+      const app = asNext(createApp());
+      await app.get(`/api/summoners/${PUUID}/matches`);
+      get.mockClear();
+
+      await app.get(`/api/summoners/${PUUID}/matches?count=30`);
+
+      // The lists are in cache: ten matches, nothing else.
+      expect(get.mock.calls.map(([, path]) => path)).toEqual(all.slice(20, 30).map(matchPath));
+    });
+
+    it("never asks Riot for more than 20 matches at once, and catches up call after call", async () => {
+      const all = ids(70);
+      const get = mockRiot({ ...soloIds(all), ...matches(all) });
+      const app = asNext(createApp());
+
+      const first = await app.get(`/api/summoners/${PUUID}/matches?queue=solo&count=100`);
+      expect(listed(first.body)).toEqual(all.slice(0, 20));
+      expect(first.body.data.hasMore).toBe(true);
+      // The list of the queue and 20 matches.
+      expect(get).toHaveBeenCalledTimes(21);
+
+      const second = await app.get(`/api/summoners/${PUUID}/matches?queue=solo&count=100`);
+      expect(listed(second.body)).toEqual(all.slice(0, 40));
+      expect(get).toHaveBeenCalledTimes(41);
+    });
+
+    it("stops before the 21st match it lacks, wherever the stored ones are", async () => {
+      const all = ids(70);
+      const get = mockRiot({ ...soloIds(all), ...matches(all) });
+      const app = asNext(createApp());
+      // Two matches already in the database: one among the newest, one far down the list.
+      await app.get(`/api/matches/${all[5]}`);
+      await app.get(`/api/matches/${all[30]}`);
+      get.mockClear();
+
+      const res = await app.get(`/api/summoners/${PUUID}/matches?queue=solo&count=100`);
+
+      // 20 new matches and the stored one among them; the stored one beyond the cut waits.
+      expect(listed(res.body)).toEqual(all.slice(0, 21));
+      expect(res.body.data.hasMore).toBe(true);
+      expect(get).toHaveBeenCalledTimes(21);
+    });
+
+    it("keeps 100 IDs per queue, so that the all filter can list as many", async () => {
+      const solo = Array.from({ length: 100 }, (_, i) => `EUW1_${300 - 2 * i}`);
+      const flex = Array.from({ length: 100 }, (_, i) => `EUW1_${299 - 2 * i}`);
+      mockRiot({ ...matchIdsRoutes(PUUID, { solo, flex }), ...matches(solo), ...matches(flex) });
+      const app = asNext(createApp());
+      // 20 new matches a call: the fifth call has them all.
+      for (let call = 0; call < 4; call++) await app.get(`/api/summoners/${PUUID}/matches?count=100`);
+
+      const res = await app.get(`/api/summoners/${PUUID}/matches?count=100`);
+
+      expect(listed(res.body)).toEqual(Array.from({ length: 100 }, (_, i) => `EUW1_${300 - i}`));
+      // Each queue has older matches, but a list stops at 100.
+      expect(res.body.data.hasMore).toBe(false);
+    });
+
+    it.each(["0", "101", "1.5", "abc"])("answers 400 for a count of %s", async (count) => {
+      expect((await asNext(createApp()).get(`/api/summoners/${PUUID}/matches?count=${count}`)).status).toBe(400);
+    });
+  });
+
   it("answers 404 for an unknown PUUID and 400 for an unknown queue", async () => {
     mockRiot({});
     const app = asNext(createApp());

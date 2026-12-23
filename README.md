@@ -43,7 +43,7 @@ Toutes demandent `X-Internal-Token`. Réponse `{ data }`, ou `{ error: { code, m
 | `GET /api/summoners/:puuid` | joueur par PUUID |
 | `GET /api/summoners/:puuid/ranked` | Solo/Duo et Flex |
 | `GET /api/summoners/:puuid/masteries` | top 3 des maîtrises |
-| `GET /api/summoners/:puuid/matches?queue=` | 20 derniers matchs, avec les LP gagnés ou perdus |
+| `GET /api/summoners/:puuid/matches?queue=&count=` | derniers matchs (20 par défaut, 100 au plus), avec les LP gagnés ou perdus |
 | `GET /api/summoners/:puuid/champion-stats?queue=` | stats par champion |
 | `GET /api/summoners/:puuid/insights?queue=` | résumé, rôles, « Joué avec », bilan par jour |
 | `POST /api/summoners/:puuid/refresh` | bouton « Mettre à jour » |

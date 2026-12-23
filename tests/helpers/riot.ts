@@ -3,9 +3,9 @@ import { type Queue, QUEUE_IDS, QUEUES } from "../../src/modules/matches/matches
 
 type Routes = Record<string, unknown>;
 
-/** Where the last match IDs of one queue are asked: 40 of them, whatever the view. */
+/** Where the last match IDs of one queue are asked: 100 of them, whatever the view. */
 export const matchIdsPath = (puuid: string, queue: Queue) =>
-  `/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=40&queue=${QUEUE_IDS[queue]}`;
+  `/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=100&queue=${QUEUE_IDS[queue]}`;
 
 /** The three queue lists the "all" filter reads; a queue left out has no match. */
 export function matchIdsRoutes(puuid: string, lists: Partial<Record<Queue, unknown>> = {}): Routes {
