@@ -59,7 +59,11 @@ describe("GET /api/esport/:league/schedule", () => {
 
   it("adds the sigles and logos, and does without the logos when they fail", async () => {
     const cargoquery = [{ title: { ...played, Short1: "G2", Image1: "G2 logo.png", Short2: "FNC", Image2: "FNC logo.png" } }];
-    const pages = { "1": { title: "File:G2 logo.png", imageinfo: [{ thumburl: "https://static.wikia.nocookie.net/g2.png" }] } };
+    // The square emblem wins over the logo of the team's page, which carries its name.
+    const pages = {
+      "1": { title: "File:G2 logo.png", imageinfo: [{ thumburl: "https://static.wikia.nocookie.net/g2-name.png" }] },
+      "2": { title: `File:${played.Team1}logo square.png`, imageinfo: [{ thumburl: "https://static.wikia.nocookie.net/g2.png" }] },
+    };
     mockFetch({ "action=cargoquery": { cargoquery }, "action=query": { query: { pages } } });
 
     const res = await asNext(createApp()).get("/api/esport/lec/schedule");
