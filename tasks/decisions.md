@@ -37,3 +37,5 @@ SummonerFinder : app **privée** de recherche d'un joueur League of Legends EUW 
 | 2026-12-23 | Pas de classement esport, même à partir de Leaguepedia : calendrier et résultats seulement | [esport.md](../docs/esport.md) |
 | 2026-12-23 | `champion-stats` accepte `queue=all` (champions toutes files confondues), à la demande de Matteo ; annule « pas de filtre toutes » | [architecture.md](../docs/architecture.md) |
 | 2026-12-23 | L'icône de profil des participants d'un match est gardée ; « Joué avec » la rend | [architecture.md](../docs/architecture.md) |
+| 2026-12-23 | Champions « toutes files » sur 40 matchs (la liste `all` garde 40 identifiants, les autres vues en lisent 20), à la demande de Matteo | [architecture.md](../docs/architecture.md) |
+| 2026-12-23 | Rattrapage unique de l'icône de profil dans les matchs déjà enregistrés, par script | [architecture.md](../docs/architecture.md) |

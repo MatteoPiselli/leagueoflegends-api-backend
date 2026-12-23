@@ -12,7 +12,8 @@ useTestDatabase();
 const PUUID = "p".repeat(78);
 const T0 = Date.UTC(2026, 11, 21, 12);
 const min = (n: number) => T0 + n * 60_000;
-const idsPath = (queue = "") => `/lol/match/v5/matches/by-puuid/${PUUID}/ids?start=0&count=20${queue}`;
+// 40 IDs are kept for every queue together, 20 for one queue.
+const idsPath = (queue = "") => `/lol/match/v5/matches/by-puuid/${PUUID}/ids?start=0&count=${queue ? 20 : 40}${queue}`;
 const matchPath = (id: string) => `/lol/match/v5/matches/${id}`;
 
 describe("GET /api/summoners/:puuid/matches", () => {
@@ -78,6 +79,26 @@ describe("GET /api/summoners/:puuid/matches", () => {
     mockRiot({ [idsPath()]: new AppError(503, "RIOT_RATE_LIMITED", "Riot API is busy, try again later") });
     const res = await asNext(createApp()).get(`/api/summoners/${PUUID}/matches`);
     expect(res.status).toBe(503);
+  });
+
+  it("keeps the matches it received when another one fails, and asks only for that one next time", async () => {
+    const routes: Record<string, unknown> = {
+      [idsPath()]: ["EUW1_2", "EUW1_1"],
+      "/lol/match/v5/matches/EUW1_2": riotMatch("EUW1_2", PUUID),
+      "/lol/match/v5/matches/EUW1_1": new AppError(503, "RIOT_RATE_LIMITED", "Riot API is busy, try again later"),
+    };
+    mockRiot(routes);
+    const app = asNext(createApp());
+
+    expect((await app.get(`/api/summoners/${PUUID}/matches`)).status).toBe(503);
+    await expect(MatchModel.countDocuments()).resolves.toBe(1);
+
+    const get = mockRiot({ ...routes, "/lol/match/v5/matches/EUW1_1": riotMatch("EUW1_1", PUUID) });
+    // The spy is the same one as above: forget the calls of the first attempt.
+    get.mockClear();
+    expect((await app.get(`/api/summoners/${PUUID}/matches`)).body.data.matches).toHaveLength(2);
+    // The list is still fresh: only the missing match is asked for.
+    expect(get.mock.calls.map((call) => call[1]).filter((path) => path.startsWith("/lol/match/"))).toEqual(["/lol/match/v5/matches/EUW1_1"]);
   });
 
   it("adds the LP of a match only when the readings make it certain", async () => {
