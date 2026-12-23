@@ -111,12 +111,12 @@ Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md)
   - [x] « Joué avec » avec `all` : calculé sur 40 matchs (le nombre n'est pas renvoyé : Matteo ne veut pas l'afficher) ; résumé, rôles et jours restent sur 20
   - [x] Icône d'un coéquipier : celle de son match le plus récent en base, toutes files confondues, sans appel Riot
   - [x] Tests unitaires et d'intégration, `docs/architecture.md`, `tasks/decisions.md`
-- [ ] « Charger plus de matchs », demande de Matteo du 2026-12-23 (`feat/p2-charger-plus-matchs`, par-dessus `feat/p2-toutes-trois-files`)
+- [x] « Charger plus de matchs », demande de Matteo du 2026-12-23 — [#30](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull)
   - [x] `count` (1 à 100, 20 par défaut) sur `GET /matches`, `hasMore` dans la réponse
   - [x] 100 identifiants gardés par file au lieu de 40 (même nombre d'appels Riot)
   - [x] Plafond de 20 matchs demandés à Riot par réponse, la liste se complète d'appel en appel
   - [x] Tests, `docs/architecture.md`, `tasks/decisions.md`
-  - [ ] PR vers `refonte`, liée à celle du frontend, une fois `feat/p2-toutes-trois-files` fusionnée
+  - [x] PR vers `refonte`, liée à celle du frontend : fusionnée le 2026-12-23
 
 ## Phase 3 — Bascule
 
