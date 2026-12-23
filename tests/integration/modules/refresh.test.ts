@@ -11,7 +11,8 @@ import { riotMatch } from "../../helpers/riot-match";
 useTestDatabase();
 
 const PUUID = "p".repeat(78);
-const idsPath = (queue = "") => `/lol/match/v5/matches/by-puuid/${PUUID}/ids?start=0&count=20${queue}`;
+// 40 IDs are kept for every queue together, 20 for one queue.
+const idsPath = (queue = "") => `/lol/match/v5/matches/by-puuid/${PUUID}/ids?start=0&count=${queue ? 20 : 40}${queue}`;
 const riotAnswers = {
   [`/riot/account/v1/accounts/by-puuid/${PUUID}`]: { puuid: PUUID, gameName: "Hide on bush", tagLine: "KR1" },
   [`/lol/summoner/v4/summoners/by-puuid/${PUUID}`]: { puuid: PUUID, profileIconId: 6, summonerLevel: 512 },

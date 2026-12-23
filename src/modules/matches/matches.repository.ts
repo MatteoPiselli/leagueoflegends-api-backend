@@ -92,3 +92,14 @@ export async function findPlayed(puuid: string, queueId: number, from: Date, to:
     .exec();
   return docs.map((doc) => ({ matchId: doc.matchId, endedAt: doc.endedAt, win: doc.participants[0]?.win ?? false }));
 }
+
+/** IDs of the stored matches where a player has no profile icon: those stored before it was kept. */
+export async function findIdsWithoutIcons(): Promise<string[]> {
+  const docs = await MatchModel.find({ "participants.profileIconId": null }, { matchId: 1 }).lean<Pick<MatchDoc, "matchId">[]>().exec();
+  return docs.map((doc) => doc.matchId);
+}
+
+/** Gives a stored match the players read again from Riot. The only write to a stored match. */
+export async function replaceParticipants(matchId: string, participants: Participant[]): Promise<void> {
+  await MatchModel.updateOne({ matchId }, { $set: { participants } }).exec();
+}

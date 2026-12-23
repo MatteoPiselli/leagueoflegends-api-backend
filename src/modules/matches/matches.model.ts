@@ -5,7 +5,7 @@ const participantSchema = new Schema(
     puuid: { type: String, required: true },
     gameName: { type: String, required: true },
     tagLine: { type: String, required: true },
-    // Absent from the matches stored before the icon was kept: they are never written again.
+    // Absent from the matches stored before the icon was kept, until the one-off backfill reads them again.
     profileIconId: { type: Number, default: null },
     championId: { type: Number, required: true },
     championName: { type: String, required: true },
@@ -28,7 +28,7 @@ const participantSchema = new Schema(
   { _id: false },
 );
 
-/** A finished match: written once, never updated. */
+/** A finished match: written once. Only the one-off backfill of profile icons writes to it again. */
 const matchSchema = new Schema({
   matchId: { type: String, required: true, unique: true },
   queueId: { type: Number, required: true },

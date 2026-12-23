@@ -17,6 +17,11 @@ import {
 
 export const MATCH_LIST_CACHE_MS = 5 * 60 * 1000;
 export const MATCH_LIST_SIZE = 20;
+/**
+ * IDs kept for the "all" filter: twice the others, so that champion stats across every queue rest
+ * on more than a handful of games per queue. Every other view reads the first 20 of them.
+ */
+export const ALL_QUEUES_LIST_SIZE = 40;
 /** How far back LP readings are read for the oldest listed match. */
 const READINGS_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -74,10 +79,13 @@ async function fetchMatch(matchId: string): Promise<Match | undefined> {
 async function loadMatches(matchIds: string[]): Promise<Match[]> {
   const stored = await repository.findMatches(matchIds);
   const known = new Set(stored.map((m) => m.matchId));
-  const fetched = (await Promise.all(matchIds.filter((id) => !known.has(id)).map(fetchMatch))).filter(
-    (m): m is Match => m !== undefined,
-  );
+  // When one read fails, the matches the others brought back are stored all the same: they cost
+  // part of the key's budget, and the next attempt then only asks for what is still missing.
+  const answers = await Promise.allSettled(matchIds.filter((id) => !known.has(id)).map(fetchMatch));
+  const fetched = answers.flatMap((answer) => (answer.status === "fulfilled" && answer.value ? [answer.value] : []));
   await repository.insertMatches(fetched);
+  const failure = answers.find((answer) => answer.status === "rejected");
+  if (failure) throw failure.reason;
 
   const byId = new Map([...stored, ...fetched].map((m) => [m.matchId, m]));
   return matchIds.flatMap((id) => byId.get(id) ?? []);
@@ -109,7 +117,7 @@ async function withLpChanges(puuid: string, matches: Match[]): Promise<MatchList
   });
 }
 
-/** The last match IDs of a queue filter: cached 5 min, else from Riot. */
+/** The last match IDs of a queue filter (40 for "all", 20 for a queue): cached 5 min, else from Riot. */
 async function getMatchIds(
   puuid: string,
   queue: QueueFilter,
@@ -120,8 +128,9 @@ async function getMatchIds(
   if (cached && isFresh(cached.updatedAt, maxAgeMs, now)) return cached;
 
   const queueParam = queue === "all" ? "" : `&queue=${QUEUE_IDS[queue]}`;
+  const count = queue === "all" ? ALL_QUEUES_LIST_SIZE : MATCH_LIST_SIZE;
   const matchIds = await orNotFound(
-    riot.get<string[]>("regional", riotPath`/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=${MATCH_LIST_SIZE}` + queueParam),
+    riot.get<string[]>("regional", riotPath`/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=${count}` + queueParam),
     () => playerNotFound(),
   );
   return { matchIds, updatedAt: await repository.saveList(puuid, queue, matchIds) };
@@ -136,15 +145,19 @@ export async function getMatchList(puuid: string, queue: QueueFilter, now = Date
   return { matches: await withLpChanges(puuid, matches), updatedAt };
 }
 
-/** The same last 20 matches without LP changes, for the views computed from them (`maxAgeMs` shortens the list cache). */
+/**
+ * The same last matches without LP changes, for the views computed from them (`maxAgeMs` shortens
+ * the list cache). `size` is 20 unless a view asks for all that the list keeps.
+ */
 export async function getMatches(
   puuid: string,
   queue: QueueFilter,
   now = Date.now(),
   maxAgeMs = MATCH_LIST_CACHE_MS,
+  size = MATCH_LIST_SIZE,
 ): Promise<{ matches: Match[]; updatedAt: Date }> {
   const { matchIds, updatedAt } = await getMatchIds(puuid, queue, now, maxAgeMs);
-  return { matches: await loadMatches(matchIds), updatedAt };
+  return { matches: await loadMatches(matchIds.slice(0, size)), updatedAt };
 }
 
 /** One match, from the database or, the first time, from Riot. */

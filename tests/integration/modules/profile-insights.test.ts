@@ -9,7 +9,8 @@ import { riotMatch } from "../../helpers/riot-match";
 useTestDatabase();
 
 const PUUID = "p".repeat(78);
-const idsPath = (queue = "") => `/lol/match/v5/matches/by-puuid/${PUUID}/ids?start=0&count=20${queue}`;
+// 40 IDs are kept for every queue together, 20 for one queue.
+const idsPath = (queue = "") => `/lol/match/v5/matches/by-puuid/${PUUID}/ids?start=0&count=${queue ? 20 : 40}${queue}`;
 
 describe("GET /api/summoners/:puuid/insights", () => {
   it("derives summary, roles, teammates and days from the last matches of every queue", async () => {
