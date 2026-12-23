@@ -204,15 +204,15 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 
 - La liste des identifiants (`match-v5 /by-puuid/{puuid}/ids`, europe) est mise en cache 5 min par joueur et par filtre (`match_lists`). Files : Solo/Duo 420, Flex 440, Normal 400 (draft).
 - Le détail d'un match est stocké pour toujours (`matches`, `matchId` unique) : seuls les matchs absents de la base sont demandés à Riot, en parallèle, dans la limite de la file du client Riot. L'écriture (`$setOnInsert`) supporte deux requêtes simultanées.
-- Chaque match garde les 10 participants avec les champs affichés (Riot ID, champion, rôle, KDA, CS, or, dégâts, vision, objets, sorts, rune principale, arbre secondaire) et un indicateur `remake`.
+- Chaque match garde les 10 participants avec les champs affichés (Riot ID, icône de profil (`null` pour les matchs enregistrés avant le 2026-12-23), champion, rôle, KDA, CS, or, dégâts, vision, objets, sorts, rune principale, arbre secondaire) et un indicateur `remake`.
 - Chaque match Solo/Duo ou Flex de la liste reçoit `lpChange` quand il est certain (voir « LP par match »).
 - Un match listé que Riot ne sert plus est ignoré ; une autre erreur Riot fait échouer la requête. 404 `SUMMONER_NOT_FOUND` pour un PUUID inconnu, 404 `MATCH_NOT_FOUND` pour un match inconnu.
 
 ### Module champion-stats
 
-`GET /api/summoners/:puuid/champion-stats?queue=solo|flex|normal` (Solo/Duo par défaut) renvoie `{ data: { queue, games, champions, updatedAt } }`.
+`GET /api/summoners/:puuid/champion-stats?queue=all|solo|flex|normal` (Solo/Duo par défaut) renvoie `{ data: { queue, games, champions, updatedAt } }`.
 
-- Calculé sur les 20 derniers matchs de la file, obtenus par le service matches : aucun appel Riot en plus de la liste et des matchs absents.
+- Calculé sur les 20 derniers matchs de la file, ou de toutes les files avec `all` (les modes sans classement comme l'ARAM comptent alors aussi), obtenus par le service matches : aucun appel Riot en plus de la liste et des matchs absents.
 - Par champion : parties, victoires, défaites, winrate (%), moyennes de kills, morts et assists, KDA `(K + A) / M` sur l'ensemble (`null` sans mort, affiché « Parfait »), CS par minute.
 - Tri : le plus joué d'abord, puis le meilleur winrate. Les remakes ne comptent pas.
 - Les briques communes sont dans `modules/matches/played-games.ts` (`playedGames` : parties comptées du joueur, sans remake ; `gameStats` : V/D, winrate, moyennes, KDA, CS/min ; `groupBy`) et `lib/stats.ts` (arrondis). Elles servent aussi au résumé du profil. Le service lit les matchs par `getMatches`, sans le calcul des LP.
@@ -223,7 +223,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 
 - `summary` : V/D, winrate, moyennes K/D/A, KDA, CS/min et `streak` (série en cours depuis le match le plus récent, `{ result: "win" | "loss", count }`, `null` sans partie).
 - `byRole` : mêmes stats par poste (`TOP`, `JUNGLE`, `MIDDLE`, `BOTTOM`, `UTILITY`), le plus joué d'abord ; les parties sans poste sont ignorées.
-- `playedWith` : coéquipiers (même équipe, pas les adversaires) vus dans au moins 2 parties, avec le bilan commun ; 5 au plus, le plus fréquent d'abord ; Riot ID le plus récent.
+- `playedWith` : coéquipiers (même équipe, pas les adversaires) vus dans au moins 2 parties, avec le bilan commun ; 5 au plus, le plus fréquent d'abord ; Riot ID le plus récent, et `profileIconId` du match commun le plus récent qui en a un (`null` sinon).
 - `byDay` : parties regroupées par jour, coupé à minuit heure de Paris, jour le plus récent d'abord, avec le bilan V/D et les `matchId` du jour.
 - Remakes exclus partout.
 
@@ -277,6 +277,8 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-21 — Client Riot : file 20/s et 100/2 min par hôte, attente max 10 s, un seul nouvel essai sur 429 court ou 5xx, délai 8 s.
 - 2026-12-21 — Connexion MongoDB mise en cache par instance, base `summonerfinder`, `strictQuery` activé, validation zod contre l'injection d'opérateurs.
 - 2026-12-22 — La base de la refonte s'appelle `summonerfinder-v2` : l'ancienne base `summonerFinder` est sur le même cluster et MongoDB refuse deux noms qui ne diffèrent que par la casse, donc toute écriture échouait.
+- 2026-12-23 — Module champion-stats : le filtre `all` est accepté, à la demande de Matteo (« Toutes » doit donner les champions toutes files confondues) ; remplace « pas de filtre toutes » du 2026-12-21. Solo/Duo reste le défaut.
+- 2026-12-23 — Matchs : l'icône de profil de chaque participant (`profileIcon` de Riot) est gardée dans `participants.profileIconId`, `null` pour les matchs enregistrés avant. « Joué avec » rend l'icône du match commun le plus récent qui en a une.
 
 ## Questions ouvertes
 

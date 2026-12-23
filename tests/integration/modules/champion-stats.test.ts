@@ -35,9 +35,21 @@ describe("GET /api/summoners/:puuid/champion-stats", () => {
     expect(get.mock.calls[0]![1]).toBe(idsPath(400));
   });
 
-  it("refuses the all filter and unknown queues", async () => {
-    const app = asNext(createApp());
-    expect((await app.get(`/api/summoners/${PUUID}/champion-stats?queue=all`)).status).toBe(400);
-    expect((await app.get(`/api/summoners/${PUUID}/champion-stats?queue=aram`)).status).toBe(400);
+  it("computes stats over every queue with the all filter", async () => {
+    const get = mockRiot({
+      [`/lol/match/v5/matches/by-puuid/${PUUID}/ids?start=0&count=20`]: ["EUW1_2", "EUW1_1"],
+      "/lol/match/v5/matches/EUW1_2": riotMatch("EUW1_2", PUUID, { queueId: 450 }),
+      "/lol/match/v5/matches/EUW1_1": riotMatch("EUW1_1", PUUID, { queueId: 420, win: false }),
+    });
+
+    const res = await asNext(createApp()).get(`/api/summoners/${PUUID}/champion-stats?queue=all`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ queue: "all", games: 2, champions: [{ championName: "Yasuo", games: 2, wins: 1 }] });
+    expect(get).toHaveBeenCalledTimes(3);
+  });
+
+  it("refuses unknown queues", async () => {
+    expect((await asNext(createApp()).get(`/api/summoners/${PUUID}/champion-stats?queue=aram`)).status).toBe(400);
   });
 });

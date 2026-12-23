@@ -7,6 +7,7 @@ function toParticipant(p: MatchDoc["participants"][number]): Participant {
     puuid: p.puuid,
     gameName: p.gameName,
     tagLine: p.tagLine,
+    profileIconId: p.profileIconId ?? null,
     championId: p.championId,
     championName: p.championName,
     champLevel: p.champLevel,

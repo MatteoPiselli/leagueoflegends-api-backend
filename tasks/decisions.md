@@ -35,3 +35,5 @@ SummonerFinder : app **privée** de recherche d'un joueur League of Legends EUW 
 | 2026-12-21 | « Regarder le stream » pointe vers lolesports.com | [esport.md](../docs/esport.md) |
 | 2026-12-22 | lolesports supprimé, Leaguepedia seule source esport ; plus de direct ni de classement. Annule « via lolesports », « Secours Leaguepedia » et « Regarder le stream » | [esport.md](../docs/esport.md) |
 | 2026-12-23 | Pas de classement esport, même à partir de Leaguepedia : calendrier et résultats seulement | [esport.md](../docs/esport.md) |
+| 2026-12-23 | `champion-stats` accepte `queue=all` (champions toutes files confondues), à la demande de Matteo ; annule « pas de filtre toutes » | [architecture.md](../docs/architecture.md) |
+| 2026-12-23 | L'icône de profil des participants d'un match est gardée ; « Joué avec » la rend | [architecture.md](../docs/architecture.md) |
