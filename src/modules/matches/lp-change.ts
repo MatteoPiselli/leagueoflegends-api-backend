@@ -1,5 +1,5 @@
 import type { Queue } from "../ranked/ranked.types";
-import { QUEUE_IDS } from "./matches.types";
+import { type LpGroup, QUEUE_IDS } from "./matches.types";
 
 /** One LP reading, as stored in `lp_snapshots`. */
 export interface LpReading {
@@ -16,6 +16,8 @@ export interface PlayedMatch {
   matchId: string;
   endedAt: Date;
   win: boolean;
+  /** Ended in the first minutes: it counts as neither a win nor a loss. */
+  remake: boolean;
 }
 
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"];
@@ -28,6 +30,8 @@ const MASTER_FLOOR = TIERS.length * 400;
  * this long before a reading may still be missing from it.
  */
 export const LEAGUE_LAG_MS = 15 * 60 * 1000;
+/** Two readings further apart say too little: a new season or weeks of decay may hide between them. */
+export const READINGS_MAX_GAP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Position on a continuous ladder, so that promotions and demotions subtract correctly. */
 export function ladderPosition({ tier, division, lp }: Pick<LpReading, "tier" | "division" | "lp">): number | undefined {
@@ -46,38 +50,47 @@ export function rankedQueueOf(queueId: number): Queue | undefined {
 }
 
 /**
- * LP gained or lost per match, only where it is certain. For each pair of
- * consecutive readings, the match gets the LP difference when:
- * - exactly one game was counted between them (wins + losses grew by 1),
- * - exactly one known match of the queue ended in [before.at − lag, after.at],
- * - and its result matches the counter that moved.
- * A match that qualifies for two pairs is ambiguous and gets nothing.
- * Anything else (several games, unknown matches, decay, placements) gives nothing.
+ * LP gained or lost between consecutive readings, only where the matches behind it are certain.
+ * For each pair of readings at most 7 days apart where games were counted (wins and losses never
+ * went down), a group is kept when it has as many wins and as many losses as the counters moved,
+ * and no remake:
+ * - the matches that ended after the first reading, provided every match that ended up to 15 min
+ *   before it already belongs to an earlier group: Riot may not have counted such a match yet, and
+ *   it could be the one the counters speak of;
+ * - failing that, those matches together with the ones of these 15 min.
+ * A match that two groups claim is ambiguous: both groups are dropped.
+ * Anything else (unknown matches, placements, a new season) gives nothing. What moved the LP
+ * between the two readings without a game (a dodge, decay) is part of the group's LP.
  */
-export function lpChanges(readings: LpReading[], matches: PlayedMatch[]): Map<string, number> {
-  const changes = new Map<string, number>();
-  const ambiguous = new Set<string>();
-  const sorted = [...readings].sort((a, b) => a.at.getTime() - b.at.getTime());
+export function lpGroups(readings: LpReading[], matches: PlayedMatch[]): LpGroup[] {
+  // Two readings of the same instant: the one with fewer games counted came first.
+  const sortedReadings = [...readings].sort((a, b) => a.at.getTime() - b.at.getTime() || a.wins + a.losses - (b.wins + b.losses));
+  const sortedMatches = [...matches].sort((a, b) => a.endedAt.getTime() - b.endedAt.getTime());
+  const groups: LpGroup[] = [];
+  const claims = new Map<string, number>();
 
-  for (let i = 1; i < sorted.length; i++) {
-    const before = sorted[i - 1]!;
-    const after = sorted[i]!;
-    const wonOne = after.wins - before.wins === 1 && after.losses === before.losses;
-    const lostOne = after.losses - before.losses === 1 && after.wins === before.wins;
-    if (!wonOne && !lostOne) continue;
-
-    const from = before.at.getTime() - LEAGUE_LAG_MS;
-    const to = after.at.getTime();
-    const inWindow = matches.filter((m) => m.endedAt.getTime() >= from && m.endedAt.getTime() <= to);
-    if (inWindow.length !== 1 || inWindow[0]!.win !== wonOne) continue;
-
+  for (let i = 1; i < sortedReadings.length; i++) {
+    const before = sortedReadings[i - 1]!;
+    const after = sortedReadings[i]!;
+    const won = after.wins - before.wins;
+    const lost = after.losses - before.losses;
+    if (won < 0 || lost < 0 || won + lost === 0) continue;
+    if (after.at.getTime() - before.at.getTime() > READINGS_MAX_GAP_MS) continue;
     const start = ladderPosition(before);
     const end = ladderPosition(after);
     if (start === undefined || end === undefined) continue;
-    const { matchId } = inWindow[0]!;
-    if (changes.has(matchId)) ambiguous.add(matchId);
-    changes.set(matchId, end - start);
+
+    const explains = (group: PlayedMatch[]) =>
+      group.every((m) => !m.remake) && group.filter((m) => m.win).length === won && group.length === won + lost;
+    const upTo = sortedMatches.filter((m) => m.endedAt.getTime() <= after.at.getTime());
+    const since = upTo.filter((m) => m.endedAt.getTime() > before.at.getTime());
+    const withLag = upTo.filter((m) => m.endedAt.getTime() >= before.at.getTime() - LEAGUE_LAG_MS);
+    const lagIsSettled = withLag.every((m) => since.includes(m) || claims.has(m.matchId));
+    const group = explains(since) ? (lagIsSettled ? since : undefined) : explains(withLag) ? withLag : undefined;
+    if (!group) continue;
+
+    for (const { matchId } of group) claims.set(matchId, (claims.get(matchId) ?? 0) + 1);
+    groups.push({ matchIds: group.map((m) => m.matchId), lpChange: end - start });
   }
-  for (const matchId of ambiguous) changes.delete(matchId);
-  return changes;
+  return groups.filter((group) => group.matchIds.every((matchId) => claims.get(matchId) === 1));
 }

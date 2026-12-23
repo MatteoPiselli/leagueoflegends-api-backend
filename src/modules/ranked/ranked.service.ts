@@ -45,7 +45,7 @@ export async function getRanked(puuid: string, now = Date.now(), maxAgeMs = RANK
   return toRanked(await repository.save(puuid, toEntries(riotEntries), new Date(now)));
 }
 
-/** LP readings of one queue since `from`, oldest first: the matches module derives LP per match from them. */
+/** LP readings of one queue since `from`, oldest first: the matches module derives from them the LP of a match, or of several together. */
 export function getLpReadings(puuid: string, queue: Queue, from: Date) {
   return repository.findReadings(puuid, queue, from);
 }

@@ -117,6 +117,11 @@ Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md)
   - [x] Plafond de 20 matchs demandés à Riot par réponse, la liste se complète d'appel en appel
   - [x] Tests, `docs/architecture.md`, `tasks/decisions.md`
   - [x] PR vers `refonte`, liée à celle du frontend : fusionnée le 2026-12-23
+- [ ] LP par groupe de matchs, demande de Matteo du 2026-12-23
+  - [x] Règle par groupe dans `lp-change.ts` : matchs entre deux relevés, mêmes V et D que les compteurs, aucun remake
+  - [x] `lpGroups` dans la réponse de `GET /matches`, `lpChange` gardé pour un match seul
+  - [x] Tests, `docs/architecture.md`, `tasks/decisions.md`
+  - [ ] PR vers `refonte`, liée à celle du frontend
 
 ## Phase 3 — Bascule
 
