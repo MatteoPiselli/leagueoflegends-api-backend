@@ -23,3 +23,7 @@ Format : **Contexte** → **Erreur** → **Règle**.
 **Contexte** : bloc esport vide chez Matteo en local, toutes les routes esport en 503 (phase 2, 2026-12-22).
 **Erreur** : base de la refonte nommée `summonerfinder` alors que l'ancienne, `summonerFinder`, est sur le même cluster ; MongoDB refuse deux noms qui ne diffèrent que par la casse, donc aucune écriture ne passait. Mes essais tournaient sur un serveur MongoDB vide, où le problème n'existe pas.
 **Règle** : quand le code doit cohabiter avec des données existantes (base, collection, fichier), reproduire cet existant dans un test d'intégration au lieu d'essayer sur une base vide ; et lister ce qui diffère entre mon essai et la cible avant de dire « vérifié ».
+
+**Contexte** : PR backend des champions sur 40 matchs (phase 2, 2026-12-23).
+**Erreur** : tests, commit et push enchaînés par `;` dans une même commande : un test rouge n'a pas empêché le commit ni le push. Vu aussitôt et corrigé avant la fusion.
+**Règle** : enchaîner les contrôles et le commit par `&&`, jamais par `;`, et lire la ligne « Tests » avant toute commande qui pousse.
