@@ -73,7 +73,13 @@ export interface Participant {
   secondaryStyle: number;
 }
 
-/** A finished match as stored and returned: it never changes again. */
+/** Tier and division of a player as Riot names them: `GOLD`, `I`. */
+export interface MatchRank {
+  tier: string;
+  division: string;
+}
+
+/** A finished match as stored and returned: it never changes again, apart from the ranks added once. */
 export interface Match {
   matchId: string;
   queueId: number;
@@ -84,6 +90,20 @@ export interface Match {
   /** Ended by an early surrender (remake): no win or loss counted. */
   remake: boolean;
   participants: Participant[];
+  /**
+   * Rank of each participant, in the same order, read the first time the match detail was opened:
+   * Riot does not tell the rank a player had during a match. `null` for a player without a rank in
+   * the queue read. Absent until then.
+   */
+  ranks?: (MatchRank | null)[];
+  /** When the ranks were read. */
+  ranksAt?: Date;
+}
+
+/** What the ranks route answers. */
+export interface MatchRanks {
+  ranks: (MatchRank | null)[];
+  recordedAt: Date;
 }
 
 /** The queues the app counts, with their Riot IDs. */

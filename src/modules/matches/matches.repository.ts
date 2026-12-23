@@ -1,6 +1,6 @@
 import { type MatchDoc, MatchListModel, type MatchListDoc, MatchModel } from "./matches.model";
 import type { PlayedMatch } from "./lp-change";
-import type { Match, Participant, Queue } from "./matches.types";
+import type { Match, MatchRank, Participant, Queue } from "./matches.types";
 
 function toParticipant(p: MatchDoc["participants"][number]): Participant {
   return {
@@ -38,6 +38,10 @@ function toMatch(doc: MatchDoc): Match {
     durationSeconds: doc.durationSeconds,
     remake: doc.remake,
     participants: doc.participants.map(toParticipant),
+    // Both or neither: they are written together.
+    ...(doc.ranks && doc.ranksAt
+      ? { ranks: doc.ranks.map((rank) => rank && { tier: rank.tier, division: rank.division }), ranksAt: doc.ranksAt }
+      : {}),
   };
 }
 
@@ -129,7 +133,12 @@ export async function findIdsWithoutIcons(): Promise<string[]> {
   return docs.map((doc) => doc.matchId);
 }
 
-/** Gives a stored match the players read again from Riot. The only write to a stored match. */
+/** Gives a stored match the players read again from Riot: the one-off backfill of profile icons. */
 export async function replaceParticipants(matchId: string, participants: Participant[]): Promise<void> {
   await MatchModel.updateOne({ matchId }, { $set: { participants } }).exec();
+}
+
+/** Gives a stored match the ranks of its players, unless it has some already: the first write wins. */
+export async function addRanks(matchId: string, ranks: (MatchRank | null)[], ranksAt: Date): Promise<void> {
+  await MatchModel.updateOne({ matchId, ranksAt: { $exists: false } }, { $set: { ranks, ranksAt } }).exec();
 }

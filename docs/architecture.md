@@ -100,6 +100,7 @@ Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.0, Jest 30 + ts-jest 29, Super
 | Maîtrises | 1 h | top 3, remplacé en entier à chaque rafraîchissement |
 | Liste des matchs | 5 min | |
 | Détail d'un match | permanent | un match terminé ne change plus |
+| Rangs des joueurs d'un match | permanent | relevés une fois, à la première demande de `/ranks` (voir « Module matches ») |
 | Esport | 15 min | voir [esport.md](esport.md) |
 
 « Mettre à jour » ignore ces durées, avec un délai minimum de 2 minutes par joueur.
@@ -202,6 +203,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 |---|---|
 | `GET /api/summoners/:puuid/matches?queue=all\|solo\|flex\|normal&count=1…100` | derniers matchs, du plus récent au plus ancien : 20 sans `count`, 100 au plus ; `hasMore` dit s'il en existe de plus anciens, dans la limite de 100 |
 | `GET /api/matches/:matchId` | un match (`EUW1_…`) |
+| `GET /api/matches/:matchId/ranks` | les rangs de ses joueurs : `{ ranks, recordedAt }` |
 
 - La liste des identifiants (`match-v5 /by-puuid/{puuid}/ids`, europe) est mise en cache 5 min par joueur et par file (`match_lists`), 100 identifiants par file : c'est le plus que Riot donne en un appel, et un appel coûte autant pour 100 que pour 40. Files : Solo/Duo 420, Flex 440, Normal 400 (draft).
 - « Charger plus de matchs » passe par `count` : le frontend demande 30, 40… jusqu'à 100. La liste d'identifiants est déjà en cache, donc un clic ne coûte que les matchs pas encore en base (10 d'habitude).
@@ -211,6 +213,29 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - Chaque match garde les 10 participants avec les champs affichés (Riot ID, icône de profil (`null` pour les matchs enregistrés avant le 2026-12-23 que le rattrapage n'a pas repris), champion, rôle, KDA, CS, or, dégâts, vision, objets, sorts, rune principale, arbre secondaire) et un indicateur `remake`.
 - Chaque match Solo/Duo ou Flex de la liste reçoit `lpChange` quand il est seul entre deux relevés ; la réponse porte aussi `lpGroups`, les LP par groupe de matchs (voir « LP par match et par groupe de matchs »).
 - Un match listé que Riot ne sert plus est ignoré ; une autre erreur Riot fait échouer la requête. 404 `SUMMONER_NOT_FOUND` pour un PUUID inconnu, 404 `MATCH_NOT_FOUND` pour un match inconnu.
+
+#### Rangs des joueurs d'un match
+
+Riot ne donne pas le rang qu'un joueur avait pendant une partie. `GET /api/matches/:matchId/ranks` lit donc le rang actuel de chaque joueur la première fois que le détail du match est ouvert, et le garde pour toujours avec le match. Ce n'est pas le rang du jour de la partie : pour un match ancien ouvert tard, c'est celui du jour de l'ouverture, daté par `recordedAt`.
+
+- Réponse : `{ data: { ranks, recordedAt } }`. `ranks` suit `participants` (même longueur, même ordre) ; chaque case vaut `{ tier, division }` tels que Riot les donne (`GOLD`, `I`), ou `null` pour un joueur non classé dans la file lue ou que Riot ne trouve plus.
+- File lue : Flex pour un match Flex (`queueId` 440), Solo/Duo pour tous les autres, matchs normaux compris.
+- Les rangs passent par le service ranked (`getRanked`), en parallèle : un appel Riot par joueur à la première demande (plus la lecture du match s'il n'est pas encore en base), aucun pour un joueur dont le classement a moins de 10 min. Chaque appel enregistre son relevé de LP, comme d'habitude.
+- Une fois tous lus, `ranks` et `ranksAt` sont écrits sur le match, seulement s'il n'en a pas : quand deux requêtes arrivent ensemble, la première écriture gagne et les deux répondent ce qui est en base. Les demandes suivantes ne coûtent aucun appel Riot.
+- Si Riot échoue pour un seul joueur (limite, panne), la requête échoue avec l'erreur habituelle et rien n'est écrit : une liste incomplète gardée pour toujours ne serait jamais complétée. Les classements déjà lus restent dans le cache de 10 min, donc le nouvel essai ne redemande que ce qui manque.
+- Un match déjà en base n'est pas relu chez Riot. Une fois relevés, `ranks` et `ranksAt` sortent aussi dans `GET /api/matches/:matchId` et dans la liste des matchs ; avant, les deux champs sont absents.
+
+```mermaid
+flowchart TD
+  A[GET /matches/:matchId/ranks] --> B{le match a ses rangs ?}
+  B -->|oui| R[réponse, aucun appel Riot]
+  B -->|non| C[classement de chaque joueur<br/>par le service ranked, cache 10 min]
+  C --> D{une erreur autre que<br/>joueur introuvable ?}
+  D -->|oui| X[erreur, rien n'est écrit]
+  D -->|non| E[écriture si le match n'a pas de rangs]
+  E --> F[relecture du match]
+  F --> R
+```
 
 ### Module champion-stats
 
@@ -290,6 +315,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - 2026-12-23 — À la demande de Matteo, l'icône d'un coéquipier dans « Joué avec » est celle de son match le plus récent en base, toutes files confondues, et non plus celle du dernier match commun de la vue : la vue Normal montrait des icônes plus anciennes que la vue Flex pour le même joueur. Écarté : demander l'icône du jour à Riot, jusqu'à 5 appels par affichage sur les 100 permis par 2 minutes.
 - 2026-12-23 — À la demande de Matteo, la liste des matchs se prolonge (« Charger plus de matchs ») : `count` de 1 à 100 sur `/matches`, 100 identifiants gardés par file, `hasMore` dans la réponse, et jamais plus de 20 matchs demandés à Riot par réponse, pour ménager le quota de la clé. Remplace « pagination non prévue en V1 ».
 - 2026-12-23 — À la demande de Matteo, LP par groupe de matchs : quand plusieurs matchs séparent deux relevés, leur total est renvoyé dans `lpGroups` pour le total du jour. Relevé automatique écarté (il épuiserait la clé Riot), estimation par match écartée (ce ne serait pas un chiffre réel).
+- 2026-12-24 — À la demande de Matteo, rangs des joueurs d'un match : relevés à la première ouverture du détail (`GET /api/matches/:matchId/ranks`), puis gardés pour toujours avec le match dans `ranks` et `ranksAt`. File Flex pour un match Flex, Solo/Duo sinon ; `null` pour un joueur non classé ou introuvable ; rien n'est écrit si un seul classement manque. C'est la deuxième écriture permise sur un match enregistré, après le rattrapage des icônes.
 
 ## Questions ouvertes
 

@@ -122,6 +122,12 @@ Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md)
   - [x] `lpGroups` dans la réponse de `GET /matches`, `lpChange` gardé pour un match seul
   - [x] Tests, `docs/architecture.md`, `tasks/decisions.md`
   - [x] PR vers `refonte`, liée à celle du frontend : fusionnée le 2026-12-23
+- [ ] Rangs des joueurs d'un match, demande de Matteo du 2026-12-24
+  - [x] `GET /api/matches/:matchId/ranks` : rangs lus par le service ranked à la première demande, Flex pour un match Flex, Solo/Duo sinon
+  - [x] `ranks` et `ranksAt` gardés avec le match, renvoyés ensuite dans le détail et dans la liste ; la première écriture gagne
+  - [x] Joueur non classé ou introuvable : `null` ; autre erreur Riot : rien n'est écrit
+  - [x] Tests, `docs/architecture.md`, `README.md`, `tasks/decisions.md`
+  - [ ] PR vers `refonte`, liée à celle du frontend
 
 ## Phase 3 — Bascule
 

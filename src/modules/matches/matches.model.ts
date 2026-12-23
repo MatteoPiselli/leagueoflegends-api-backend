@@ -28,7 +28,12 @@ const participantSchema = new Schema(
   { _id: false },
 );
 
-/** A finished match: written once. Only the one-off backfill of profile icons writes to it again. */
+const rankSchema = new Schema({ tier: { type: String, required: true }, division: { type: String, required: true } }, { _id: false });
+
+/**
+ * A finished match: written once. Only the one-off backfill of profile icons and the ranks read
+ * when its detail is first opened write to it again.
+ */
 const matchSchema = new Schema({
   matchId: { type: String, required: true, unique: true },
   queueId: { type: Number, required: true },
@@ -38,6 +43,9 @@ const matchSchema = new Schema({
   durationSeconds: { type: Number, required: true },
   remake: { type: Boolean, required: true },
   participants: { type: [participantSchema], required: true },
+  // One per participant, `null` for an unranked player. No default: a match without ranks has no such field.
+  ranks: { type: [rankSchema], default: undefined },
+  ranksAt: { type: Date },
 });
 // A player's matches, newest first: LP rule, champion stats and insights.
 matchSchema.index({ "participants.puuid": 1, queueId: 1, endedAt: -1 });

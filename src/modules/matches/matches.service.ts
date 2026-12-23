@@ -1,13 +1,15 @@
 import { isFresh } from "../../lib/cache";
 import { AppError, playerNotFound } from "../../lib/errors";
 import { orNotFound, riot, RiotNotFoundError, riotPath } from "../../lib/riot/client";
-import { getLpReadings } from "../ranked/ranked.service";
+import { getLpReadings, getRanked } from "../ranked/ranked.service";
 import { LEAGUE_LAG_MS, lpGroups, rankedQueueOf } from "./lp-change";
 import * as repository from "./matches.repository";
 import {
   type LpGroup,
   type Match,
   type MatchList,
+  type MatchRank,
+  type MatchRanks,
   type Participant,
   type Queue,
   QUEUE_IDS,
@@ -231,4 +233,39 @@ export async function getMatch(matchId: string): Promise<Match> {
   if (!match) throw new AppError(404, "MATCH_NOT_FOUND", "No such match");
   await repository.insertMatches([match]);
   return match;
+}
+
+/** The rank a player holds now in one ranked queue; `null` when unranked there, or when Riot no longer knows the player. */
+async function currentRank(puuid: string, queue: "solo" | "flex", now: number): Promise<MatchRank | null> {
+  try {
+    const entry = (await getRanked(puuid, now))[queue];
+    return entry && { tier: entry.tier, division: entry.division };
+  } catch (error) {
+    if (error instanceof AppError && error.code === "SUMMONER_NOT_FOUND") return null;
+    throw error;
+  }
+}
+
+/**
+ * The rank of each player of a match, in the order of `participants`. Riot does not tell the rank a
+ * player had during a match: the ranks are read the first time they are asked for, then kept with the
+ * match for good. Flex ranks for a Flex match, Solo/Duo ranks for any other queue.
+ */
+export async function getMatchRanks(matchId: string, now = Date.now()): Promise<MatchRanks> {
+  const match = await getMatch(matchId);
+  if (match.ranks && match.ranksAt) return { ranks: match.ranks, recordedAt: match.ranksAt };
+
+  const queue = match.queueId === QUEUE_IDS.flex ? "flex" : "solo";
+  // Every read is awaited, so that those that succeed are in the ranked cache for the next attempt.
+  // One failure keeps nothing: a partial list stored for good would never be completed.
+  const answers = await Promise.allSettled(match.participants.map((p) => currentRank(p.puuid, queue, now)));
+  const ranks = answers.map((answer) => {
+    if (answer.status === "rejected") throw answer.reason;
+    return answer.value;
+  });
+  await repository.addRanks(matchId, ranks, new Date(now));
+
+  // Read back: when two requests race, both answer what the first one stored.
+  const stored = await repository.findMatch(matchId);
+  return { ranks: stored?.ranks ?? ranks, recordedAt: stored?.ranksAt ?? new Date(now) };
 }
