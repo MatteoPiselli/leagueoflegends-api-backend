@@ -96,7 +96,6 @@ describe("computeInsights", () => {
     const insights = computeInsights(PUUID, [game("1"), remake, game("2", { win: false })]);
     expect(insights.summary).toMatchObject({ games: 2, wins: 1, losses: 1, winrate: 50, streak: { result: "win", count: 1 } });
     expect(insights.byDay.flatMap((d) => d.matchIds)).not.toContain("R");
-    expect(insights.playedWithGames).toBe(2);
   });
 
   it("counts teammates over every match given, and the rest over the first 20", () => {
@@ -105,7 +104,6 @@ describe("computeInsights", () => {
     const insights = computeInsights(PUUID, matches);
     expect(insights.summary.games).toBe(20);
     expect(insights.byDay.flatMap((d) => d.matchIds)).toHaveLength(20);
-    expect(insights.playedWithGames).toBe(40);
     expect(insights.playedWith.find((m) => m.puuid === FRIEND)?.games).toBe(20);
   });
 });

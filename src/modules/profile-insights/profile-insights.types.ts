@@ -39,9 +39,8 @@ export interface DayRecord {
 export interface InsightsBody {
   summary: GameStats & { streak: Streak | null };
   byRole: RoleStats[];
+  /** Counted on up to 40 matches with the "all" filter, up to 20 otherwise. */
   playedWith: SharedGames[];
-  /** Games `playedWith` was counted on: up to 40 with the "all" filter, up to 20 otherwise. */
-  playedWithGames: number;
   byDay: DayRecord[];
 }
 

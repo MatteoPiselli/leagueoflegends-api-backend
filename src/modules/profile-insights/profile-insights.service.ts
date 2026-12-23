@@ -62,12 +62,10 @@ export function byDay(games: PlayedGame[]): DayRecord[] {
  */
 export function computeInsights(puuid: string, matches: Match[]): InsightsBody {
   const games = playedGames(puuid, matches.slice(0, MATCH_LIST_SIZE));
-  const teamGames = playedGames(puuid, matches);
   return {
     summary: { ...gameStats(games), streak: currentStreak(games) },
     byRole: byRole(games),
-    playedWith: playedWith(teamGames),
-    playedWithGames: teamGames.length,
+    playedWith: playedWith(playedGames(puuid, matches)),
     byDay: byDay(games),
   };
 }

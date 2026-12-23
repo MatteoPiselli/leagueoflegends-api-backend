@@ -68,14 +68,12 @@ describe("GET /api/summoners/:puuid/insights", () => {
     });
     const app = asNext(createApp());
 
-    type Counted = { summary: { games: number }; playedWithGames: number; playedWith: { games: number }[] };
+    type Counted = { summary: { games: number }; playedWith: { games: number }[] };
     const all = (await app.get(`/api/summoners/${PUUID}/insights`)).body.data as Counted;
     expect(all.summary.games).toBe(20);
-    expect(all.playedWithGames).toBe(40);
     expect(all.playedWith.map((m) => m.games)).toEqual([40, 40, 40, 40]);
 
     const solo = (await app.get(`/api/summoners/${PUUID}/insights?queue=solo`)).body.data as Counted;
-    expect(solo.playedWithGames).toBe(20);
     expect(solo.playedWith.map((m) => m.games)).toEqual([20, 20, 20, 20]);
   });
 
