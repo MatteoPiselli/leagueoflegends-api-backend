@@ -36,7 +36,9 @@ export function playedWith(games: PlayedGame[]): Teammate[] {
     for (const p of match.participants) {
       if (p.teamId !== me.teamId || p.puuid === me.puuid) continue;
       // Games come newest first: the first Riot ID seen is the current one.
-      const mate = mates.get(p.puuid) ?? { puuid: p.puuid, gameName: p.gameName, tagLine: p.tagLine, games: 0, wins: 0 };
+      const mate = mates.get(p.puuid) ?? { puuid: p.puuid, gameName: p.gameName, tagLine: p.tagLine, profileIconId: null, games: 0, wins: 0 };
+      // Older stored matches have no icon: the newest one that has it wins.
+      mate.profileIconId ??= p.profileIconId;
       mate.games++;
       if (me.win) mate.wins++;
       mates.set(p.puuid, mate);

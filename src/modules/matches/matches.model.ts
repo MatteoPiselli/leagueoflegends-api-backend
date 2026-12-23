@@ -5,6 +5,8 @@ const participantSchema = new Schema(
     puuid: { type: String, required: true },
     gameName: { type: String, required: true },
     tagLine: { type: String, required: true },
+    // Absent from the matches stored before the icon was kept: they are never written again.
+    profileIconId: { type: Number, default: null },
     championId: { type: Number, required: true },
     championName: { type: String, required: true },
     champLevel: { type: Number, required: true },

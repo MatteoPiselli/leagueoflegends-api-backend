@@ -64,7 +64,24 @@ describe("playedWith", () => {
   it("lists allies met at least twice with the shared record, newest Riot ID", () => {
     const mates = playedWith(games(game("2", { friend: "ally" }), game("1", { friend: "ally", win: false })));
     // The fixture's other allies are the same in every game, so look at the friend only.
-    expect(mates.filter((m) => m.puuid === FRIEND)).toEqual([{ puuid: FRIEND, gameName: "Friend 2", tagLine: "EUW", games: 2, wins: 1, winrate: 50 }]);
+    expect(mates.filter((m) => m.puuid === FRIEND)).toEqual([{ puuid: FRIEND, gameName: "Friend 2", tagLine: "EUW", profileIconId: 29, games: 2, wins: 1, winrate: 50 }]);
+  });
+
+  it("takes the icon of the newest match that has one", () => {
+    const played = games(game("3", { friend: "ally" }), game("2", { friend: "ally" }), game("1", { friend: "ally" }));
+    const icon = (index: number, profileIconId: number | null) => {
+      played[index]!.match.participants.find((p) => p.puuid === FRIEND)!.profileIconId = profileIconId;
+    };
+    // The newest match was stored before icons were kept.
+    icon(0, null);
+    icon(1, 4568);
+    icon(2, 7);
+
+    expect(playedWith(played).find((m) => m.puuid === FRIEND)?.profileIconId).toBe(4568);
+
+    icon(1, null);
+    icon(2, null);
+    expect(playedWith(played).find((m) => m.puuid === FRIEND)?.profileIconId).toBeNull();
   });
 
   it("ignores opponents and one-off allies", () => {

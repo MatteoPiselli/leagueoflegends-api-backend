@@ -20,6 +20,7 @@ describe("toMatch", () => {
       puuid: PUUID,
       gameName: "Player pppp",
       tagLine: "EUW",
+      profileIconId: 29,
       championId: 157,
       championName: "Yasuo",
       champLevel: 16,
@@ -38,6 +39,12 @@ describe("toMatch", () => {
       keystone: 8010,
       secondaryStyle: 8400,
     });
+  });
+
+  it("keeps no icon when Riot gives none", () => {
+    const riot = riotMatch("EUW1_1", PUUID);
+    delete riot.info.participants[0]!.profileIcon;
+    expect(toMatch(riot).participants[0]!.profileIconId).toBeNull();
   });
 
   it("flags a remake", () => {

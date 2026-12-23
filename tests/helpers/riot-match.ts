@@ -6,6 +6,7 @@ export function riotParticipant(puuid: string, extra: Partial<RiotParticipant> =
     puuid,
     riotIdGameName: `Player ${puuid.slice(0, 4)}`,
     riotIdTagline: "EUW",
+    profileIcon: 29,
     championId: 157,
     championName: "Yasuo",
     champLevel: 16,

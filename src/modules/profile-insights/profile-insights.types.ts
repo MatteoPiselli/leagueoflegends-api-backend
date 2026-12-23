@@ -16,6 +16,8 @@ export interface Teammate {
   puuid: string;
   gameName: string;
   tagLine: string;
+  /** From the newest shared match that carries one; `null` when none does. */
+  profileIconId: number | null;
   games: number;
   wins: number;
   winrate: number;

@@ -15,7 +15,7 @@ export function computeChampionStats(puuid: string, matches: Match[]): { games: 
   return { games: games.length, champions };
 }
 
-/** Stats over the last 20 matches of a queue: uses the match list, no extra Riot call. */
+/** Stats over the last 20 matches of a queue, or of all of them: uses the match list, no extra Riot call. */
 export async function getChampionStats(puuid: string, queue: ChampionStatsList["queue"]): Promise<ChampionStatsList> {
   const { matches, updatedAt } = await getMatches(puuid, queue);
   return { queue, ...computeChampionStats(puuid, matches), updatedAt };

@@ -26,6 +26,7 @@ function toParticipant(p: RiotParticipant): Participant {
     puuid: p.puuid,
     gameName: p.riotIdGameName,
     tagLine: p.riotIdTagline,
+    profileIconId: Number.isSafeInteger(p.profileIcon) ? p.profileIcon! : null,
     championId: p.championId,
     championName: p.championName,
     champLevel: p.champLevel,

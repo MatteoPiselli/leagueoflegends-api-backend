@@ -7,7 +7,7 @@ export interface ChampionStats extends GameStats {
 }
 
 export interface ChampionStatsList {
-  queue: Exclude<QueueFilter, "all">;
+  queue: QueueFilter;
   /** Matches the stats were computed from (remakes excluded). */
   games: number;
   champions: ChampionStats[];

@@ -16,6 +16,8 @@ export interface RiotParticipant {
   puuid: string;
   riotIdGameName: string;
   riotIdTagline: string;
+  /** Profile icon of the player when the match was played. */
+  profileIcon?: number;
   championId: number;
   championName: string;
   champLevel: number;
@@ -47,6 +49,8 @@ export interface Participant {
   puuid: string;
   gameName: string;
   tagLine: string;
+  /** Icon the player wore in this match; `null` for a match stored before it was kept. */
+  profileIconId: number | null;
   championId: number;
   championName: string;
   champLevel: number;
