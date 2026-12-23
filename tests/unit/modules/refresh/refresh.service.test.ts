@@ -11,17 +11,12 @@ jest.mock("../../../../src/modules/masteries/masteries.service");
 jest.mock("../../../../src/modules/matches/matches.service");
 
 const NOW = Date.UTC(2026, 11, 21, 12);
-const order: string[] = [];
 
 beforeEach(() => {
-  order.length = 0;
   jest.mocked(summoner.getByPuuid).mockResolvedValue({ puuid: "p" } as never);
   jest.mocked(ranked.getRanked).mockResolvedValue({ solo: null } as never);
   jest.mocked(masteries.getMasteries).mockResolvedValue({ champions: [] } as never);
-  jest.mocked(matches.getMatches).mockImplementation((_puuid, queue) => {
-    order.push(queue);
-    return Promise.resolve({ matches: [], updatedAt: new Date(NOW) });
-  });
+  jest.mocked(matches.getMatches).mockResolvedValue({ matches: [], updatedAt: new Date(NOW) });
 });
 
 describe("refreshPlayer", () => {
@@ -33,10 +28,9 @@ describe("refreshPlayer", () => {
     expect(jest.mocked(matches.getMatches).mock.calls.every(([, , , maxAge]) => maxAge === REFRESH_MIN_MS)).toBe(true);
   });
 
-  it("loads the all-queues list before the three queue lists", async () => {
+  it("loads the three queue lists, which the all filter is made of", async () => {
     await refreshPlayer("p", NOW);
-    expect(order[0]).toBe("all");
-    expect(order.slice(1).sort()).toEqual(["flex", "normal", "solo"]);
+    expect(jest.mocked(matches.getMatches).mock.calls.map(([, queue]) => queue).sort()).toEqual(["flex", "normal", "solo"]);
   });
 
   it("stops after the profile for an unknown player", async () => {

@@ -39,3 +39,5 @@ SummonerFinder : app **privée** de recherche d'un joueur League of Legends EUW 
 | 2026-12-23 | L'icône de profil des participants d'un match est gardée ; « Joué avec » la rend | [architecture.md](../docs/architecture.md) |
 | 2026-12-23 | Champions « toutes files » sur 40 matchs (la liste `all` garde 40 identifiants, les autres vues en lisent 20), à la demande de Matteo | [architecture.md](../docs/architecture.md) |
 | 2026-12-23 | Rattrapage unique de l'icône de profil dans les matchs déjà enregistrés, par script | [architecture.md](../docs/architecture.md) |
+| 2026-12-23 | « Toutes » = Solo/Duo + Flex + Normal seulement, pour tout le profil (réunion des trois listes de file, 40 identifiants chacune) ; annule « les modes sans classement comptent aussi ». À la demande de Matteo | [architecture.md](../docs/architecture.md) |
+| 2026-12-23 | « Joué avec » sur 40 matchs avec « toutes » ; icône d'un coéquipier = son match le plus récent en base, toutes files confondues. À la demande de Matteo | [architecture.md](../docs/architecture.md) |

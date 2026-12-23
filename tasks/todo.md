@@ -105,6 +105,12 @@ Pile validée le 2026-12-21 : Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.
 Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md), section « Demandes d'accès ».
 
 - [x] Demandes d'accès, avant la tâche 4 du frontend : collection `access_requests`, routes `POST /internal/access/requests`, `GET /requests`, `POST /requests/:id/accept`, `DELETE /requests/:id`, `username` et `avatarUrl` sur les entrées (envoyés par `POST /check` à la connexion), accepter renouvelle une entrée expirée, plafond de 50 demandes en attente avec `queued`, validation des valeurs affichées, tests unitaires et d'intégration — [#19](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/19)
+- [x] « Toutes » et « Joué avec », choix de Matteo du 2026-12-23 — [#29](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/29), avec la PR frontend [#31](https://github.com/MatteoPiselli/leagueoflegends-api-frontend/pull/31)
+  - [x] « Toutes » = Solo/Duo + Flex + Normal seulement : la liste `all` n'est plus demandée à Riot, elle réunit les trois listes de file (40 identifiants gardés par file), les 40 plus récents d'abord
+  - [x] Rafraîchissement : trois listes au lieu de quatre
+  - [x] « Joué avec » avec `all` : calculé sur 40 matchs (le nombre n'est pas renvoyé : Matteo ne veut pas l'afficher) ; résumé, rôles et jours restent sur 20
+  - [x] Icône d'un coéquipier : celle de son match le plus récent en base, toutes files confondues, sans appel Riot
+  - [x] Tests unitaires et d'intégration, `docs/architecture.md`, `tasks/decisions.md`
 
 ## Phase 3 — Bascule
 

@@ -5,14 +5,12 @@ import { LpSnapshotModel, RankedModel } from "../../../src/modules/ranked/ranked
 import { SummonerModel } from "../../../src/modules/summoner/summoner.model";
 import { asNext } from "../../helpers/http";
 import { useTestDatabase } from "../../helpers/mongo";
-import { mockRiot } from "../../helpers/riot";
+import { matchIdsRoutes, mockRiot } from "../../helpers/riot";
 import { riotMatch } from "../../helpers/riot-match";
 
 useTestDatabase();
 
 const PUUID = "p".repeat(78);
-// 40 IDs are kept for every queue together, 20 for one queue.
-const idsPath = (queue = "") => `/lol/match/v5/matches/by-puuid/${PUUID}/ids?start=0&count=${queue ? 20 : 40}${queue}`;
 const riotAnswers = {
   [`/riot/account/v1/accounts/by-puuid/${PUUID}`]: { puuid: PUUID, gameName: "Hide on bush", tagLine: "KR1" },
   [`/lol/summoner/v4/summoners/by-puuid/${PUUID}`]: { puuid: PUUID, profileIconId: 6, summonerLevel: 512 },
@@ -22,10 +20,7 @@ const riotAnswers = {
   [`/lol/champion-mastery/v4/champion-masteries/by-puuid/${PUUID}/top?count=3`]: [
     { championId: 1, championLevel: 7, championPoints: 1000, lastPlayTime: Date.UTC(2026, 11, 20) },
   ],
-  [idsPath()]: ["EUW1_1"],
-  [idsPath("&queue=420")]: ["EUW1_1"],
-  [idsPath("&queue=440")]: [],
-  [idsPath("&queue=400")]: [],
+  ...matchIdsRoutes(PUUID, { solo: ["EUW1_1"] }),
   "/lol/match/v5/matches/EUW1_1": riotMatch("EUW1_1", PUUID, { queueId: 420 }),
 };
 const allStale = { $set: { updatedAt: new Date(Date.now() - 3 * 60_000) } };
@@ -47,9 +42,9 @@ describe("POST /api/summoners/:puuid/refresh", () => {
       ranked: { solo: { tier: "GOLD", lp: 40 }, flex: null },
       masteries: { champions: [{ championId: 1 }] },
     });
-    // Profile (2), ranked, masteries, 4 match lists, 1 match: the match is fetched once.
-    expect(get).toHaveBeenCalledTimes(9);
-    await expect(MatchListModel.countDocuments({ puuid: PUUID })).resolves.toBe(4);
+    // Profile (2), ranked, masteries, 3 match lists, 1 match.
+    expect(get).toHaveBeenCalledTimes(8);
+    await expect(MatchListModel.countDocuments({ puuid: PUUID })).resolves.toBe(3);
     await expect(MatchModel.countDocuments()).resolves.toBe(1);
   });
 
@@ -62,7 +57,7 @@ describe("POST /api/summoners/:puuid/refresh", () => {
 
     await app.post(`/api/summoners/${PUUID}/refresh`);
     // Everything is asked again, except the stored match detail.
-    expect(get).toHaveBeenCalledTimes(8);
+    expect(get).toHaveBeenCalledTimes(7);
     await expect(LpSnapshotModel.countDocuments({ puuid: PUUID })).resolves.toBe(2);
   });
 

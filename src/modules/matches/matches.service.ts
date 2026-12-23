@@ -9,8 +9,10 @@ import {
   type MatchList,
   type MatchListItem,
   type Participant,
+  type Queue,
   QUEUE_IDS,
   type QueueFilter,
+  QUEUES,
   type RiotMatch,
   type RiotParticipant,
 } from "./matches.types";
@@ -18,10 +20,11 @@ import {
 export const MATCH_LIST_CACHE_MS = 5 * 60 * 1000;
 export const MATCH_LIST_SIZE = 20;
 /**
- * IDs kept for the "all" filter: twice the others, so that champion stats across every queue rest
- * on more than a handful of games per queue. Every other view reads the first 20 of them.
+ * IDs kept per queue list, and the most a view reads. Stats with the "all" filter read that many:
+ * twice the others, to rest on more than a handful of games per queue. Each queue keeps as many,
+ * so that the 40 newest of the three together are always among them.
  */
-export const ALL_QUEUES_LIST_SIZE = 40;
+export const MATCH_IDS_KEPT = 40;
 /** How far back LP readings are read for the oldest listed match. */
 const READINGS_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -117,23 +120,44 @@ async function withLpChanges(puuid: string, matches: Match[]): Promise<MatchList
   });
 }
 
-/** The last match IDs of a queue filter (40 for "all", 20 for a queue): cached 5 min, else from Riot. */
-async function getMatchIds(
-  puuid: string,
-  queue: QueueFilter,
-  now: number,
-  maxAgeMs: number,
-): Promise<{ matchIds: string[]; updatedAt: Date }> {
+interface MatchIds {
+  matchIds: string[];
+  updatedAt: Date;
+}
+
+/** Riot numbers the matches of a platform in the order they are created. */
+const matchNumber = (matchId: string) => Number(matchId.slice(matchId.indexOf("_") + 1));
+
+/** The last 40 match IDs of one queue: cached 5 min, else from Riot. */
+async function getQueueMatchIds(puuid: string, queue: Queue, now: number, maxAgeMs: number): Promise<MatchIds> {
   const cached = await repository.findList(puuid, queue);
   if (cached && isFresh(cached.updatedAt, maxAgeMs, now)) return cached;
 
-  const queueParam = queue === "all" ? "" : `&queue=${QUEUE_IDS[queue]}`;
-  const count = queue === "all" ? ALL_QUEUES_LIST_SIZE : MATCH_LIST_SIZE;
   const matchIds = await orNotFound(
-    riot.get<string[]>("regional", riotPath`/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=${count}` + queueParam),
+    riot.get<string[]>(
+      "regional",
+      riotPath`/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=${MATCH_IDS_KEPT}&queue=${QUEUE_IDS[queue]}`,
+    ),
     () => playerNotFound(),
   );
   return { matchIds, updatedAt: await repository.saveList(puuid, queue, matchIds) };
+}
+
+/**
+ * The last match IDs of a queue filter, newest first. "all" is Solo/Duo, Flex and Normal together and
+ * nothing else (no ARAM, no Arena): Riot has no such filter, so it is the three queue lists merged,
+ * as old as the oldest of them.
+ */
+async function getMatchIds(puuid: string, queue: QueueFilter, now: number, maxAgeMs: number): Promise<MatchIds> {
+  if (queue !== "all") return getQueueMatchIds(puuid, queue, now, maxAgeMs);
+  const lists = await Promise.all(QUEUES.map((q) => getQueueMatchIds(puuid, q, now, maxAgeMs)));
+  return {
+    matchIds: lists
+      .flatMap((list) => list.matchIds)
+      .sort((a, b) => matchNumber(b) - matchNumber(a))
+      .slice(0, MATCH_IDS_KEPT),
+    updatedAt: new Date(Math.min(...lists.map((list) => list.updatedAt.getTime()))),
+  };
 }
 
 /**
@@ -147,7 +171,7 @@ export async function getMatchList(puuid: string, queue: QueueFilter, now = Date
 
 /**
  * The same last matches without LP changes, for the views computed from them (`maxAgeMs` shortens
- * the list cache). `size` is 20 unless a view asks for all that the list keeps.
+ * the list cache).
  */
 export async function getMatches(
   puuid: string,
@@ -158,6 +182,16 @@ export async function getMatches(
 ): Promise<{ matches: Match[]; updatedAt: Date }> {
   const { matchIds, updatedAt } = await getMatchIds(puuid, queue, now, maxAgeMs);
   return { matches: await loadMatches(matchIds.slice(0, size)), updatedAt };
+}
+
+/** The matches the stats views count: the last 40 with the "all" filter, the last 20 of a queue. */
+export function getStatsMatches(puuid: string, queue: QueueFilter): Promise<{ matches: Match[]; updatedAt: Date }> {
+  return getMatches(puuid, queue, Date.now(), MATCH_LIST_CACHE_MS, queue === "all" ? MATCH_IDS_KEPT : MATCH_LIST_SIZE);
+}
+
+/** The newest profile icon each of these players wears in the stored matches, whatever the queue. */
+export function getLatestProfileIcons(puuids: string[]): Promise<Map<string, number>> {
+  return repository.findLatestIcons(puuids);
 }
 
 /** One match, from the database or, the first time, from Riot. */

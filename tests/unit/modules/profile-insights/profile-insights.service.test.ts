@@ -64,24 +64,7 @@ describe("playedWith", () => {
   it("lists allies met at least twice with the shared record, newest Riot ID", () => {
     const mates = playedWith(games(game("2", { friend: "ally" }), game("1", { friend: "ally", win: false })));
     // The fixture's other allies are the same in every game, so look at the friend only.
-    expect(mates.filter((m) => m.puuid === FRIEND)).toEqual([{ puuid: FRIEND, gameName: "Friend 2", tagLine: "EUW", profileIconId: 29, games: 2, wins: 1, winrate: 50 }]);
-  });
-
-  it("takes the icon of the newest match that has one", () => {
-    const played = games(game("3", { friend: "ally" }), game("2", { friend: "ally" }), game("1", { friend: "ally" }));
-    const icon = (index: number, profileIconId: number | null) => {
-      played[index]!.match.participants.find((p) => p.puuid === FRIEND)!.profileIconId = profileIconId;
-    };
-    // The newest match was stored before icons were kept.
-    icon(0, null);
-    icon(1, 4568);
-    icon(2, 7);
-
-    expect(playedWith(played).find((m) => m.puuid === FRIEND)?.profileIconId).toBe(4568);
-
-    icon(1, null);
-    icon(2, null);
-    expect(playedWith(played).find((m) => m.puuid === FRIEND)?.profileIconId).toBeNull();
+    expect(mates.filter((m) => m.puuid === FRIEND)).toEqual([{ puuid: FRIEND, gameName: "Friend 2", tagLine: "EUW", games: 2, wins: 1, winrate: 50 }]);
   });
 
   it("ignores opponents and one-off allies", () => {
@@ -113,6 +96,15 @@ describe("computeInsights", () => {
     const insights = computeInsights(PUUID, [game("1"), remake, game("2", { win: false })]);
     expect(insights.summary).toMatchObject({ games: 2, wins: 1, losses: 1, winrate: 50, streak: { result: "win", count: 1 } });
     expect(insights.byDay.flatMap((d) => d.matchIds)).not.toContain("R");
+  });
+
+  it("counts teammates over every match given, and the rest over the first 20", () => {
+    // 40 matches as with the all filter: the friend only plays in the 20 older ones.
+    const matches = Array.from({ length: 40 }, (_, i) => game(String(40 - i), i < 20 ? {} : { friend: "ally" }));
+    const insights = computeInsights(PUUID, matches);
+    expect(insights.summary.games).toBe(20);
+    expect(insights.byDay.flatMap((d) => d.matchIds)).toHaveLength(20);
+    expect(insights.playedWith.find((m) => m.puuid === FRIEND)?.games).toBe(20);
   });
 });
 
