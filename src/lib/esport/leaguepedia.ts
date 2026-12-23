@@ -48,6 +48,15 @@ interface CargoRow {
   Image2?: string | null;
 }
 
+/**
+ * Logo files of a team, best first. The wiki keeps a square emblem under a fixed name; `Teams.Image` is
+ * often the "profile" logo, which carries the team's name and is unreadable at 30 px.
+ * A team without a logo in `Teams` gets none: "TBD" has a square file, a grey placeholder.
+ */
+export function logoFiles(team: string, image?: string | null): string[] {
+  return image ? [...new Set([`${team}logo square.png`, image])] : [];
+}
+
 const toNumber = (value: string | null) => (value === null || value === "" ? null : Number(value));
 const cargoDate = (date: Date) => date.toISOString().slice(0, 19).replace("T", " ");
 
@@ -67,7 +76,10 @@ export function toEvents(
       // "Team Secret (Vietnamese Team)": the wiki tells namesakes apart in the page name.
       name: name.replace(/ \([^)]*\)$/, ""),
       code: row[`Short${side}`] || null,
-      image: logos.get(row[`Image${side}`] ?? "") ?? null,
+      image:
+        logoFiles(name, row[`Image${side}`])
+          .map((file) => logos.get(file))
+          .find((url) => !!url) ?? null,
       gameWins: toNumber(score),
       outcome: state === "completed" ? (winner === side ? ("win" as const) : ("loss" as const)) : null,
     });
@@ -114,10 +126,11 @@ export function toLogos(files: string[], body: ImageInfo): Map<string, string> {
 
 /** Logos are a bonus: when they cannot be read, the matches are shown without them. */
 async function getLogos(files: string[]): Promise<Map<string, string>> {
-  const logos = new Map<string, string>();
-  try {
-    for (let i = 0; i < files.length; i += TITLES_PER_CALL) {
-      const batch = files.slice(i, i + TITLES_PER_CALL);
+  const batches: string[][] = [];
+  for (let i = 0; i < files.length; i += TITLES_PER_CALL) batches.push(files.slice(i, i + TITLES_PER_CALL));
+  // Together, so that the wait stays at one timeout however many teams there are.
+  const answers = await Promise.all(
+    batches.map(async (batch) => {
       const query = new URLSearchParams({
         action: "query",
         format: "json",
@@ -126,18 +139,21 @@ async function getLogos(files: string[]): Promise<Map<string, string>> {
         iiurlwidth: String(LOGO_WIDTH),
         titles: batch.map((file) => `File:${file}`).join("|"),
       });
-      const body = await fetchJson<ImageInfo>(
-        `${API}?${query.toString()}`,
-        { "User-Agent": USER_AGENT },
-        LOGOS_TIMEOUT_MS,
-      );
-      if (body.error) throw new EsportSourceError(body.error.code);
-      for (const [file, url] of toLogos(batch, body)) logos.set(file, url);
-    }
-  } catch (error) {
-    console.error(`Esport logos unavailable: ${(error as Error).message}`);
-  }
-  return logos;
+      try {
+        const body = await fetchJson<ImageInfo>(
+          `${API}?${query.toString()}`,
+          { "User-Agent": USER_AGENT },
+          LOGOS_TIMEOUT_MS,
+        );
+        if (body.error) throw new EsportSourceError(body.error.code);
+        return [...toLogos(batch, body)];
+      } catch (error) {
+        console.error(`Esport logos unavailable: ${(error as Error).message}`);
+        return [];
+      }
+    }),
+  );
+  return new Map(answers.flat());
 }
 
 /** Matches of the league within 30 days of now, from Leaguepedia's Cargo API. */
@@ -173,6 +189,8 @@ export async function getSchedule(league: League, now = new Date()): Promise<Esp
   );
   if (!body.cargoquery) throw new EsportSourceError(body.error?.code ?? "unexpected answer");
   const rows = body.cargoquery.map((r) => r.title);
-  const files = [...new Set(rows.flatMap((row) => [row.Image1, row.Image2]).filter((file) => !!file))] as string[];
+  const files = [
+    ...new Set(rows.flatMap((row) => [...logoFiles(row.Team1, row.Image1), ...logoFiles(row.Team2, row.Image2)])),
+  ];
   return toEvents(league, rows, now, await getLogos(files));
 }

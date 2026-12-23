@@ -1,4 +1,4 @@
-import { overviewPattern, toEvents, toLogos } from "../../../../src/lib/esport/leaguepedia";
+import { logoFiles, overviewPattern, toEvents, toLogos } from "../../../../src/lib/esport/leaguepedia";
 
 const now = new Date("2026-06-10T12:00:00Z");
 const row = (extra: Record<string, string | null> = {}) => ({
@@ -27,6 +27,21 @@ describe("overviewPattern", () => {
   });
 });
 
+describe("logoFiles", () => {
+  it("asks for the square emblem first, under the name of the team's page", () => {
+    expect(logoFiles("Team Secret (Vietnamese Team)", "Team Secret (Vietnamese Team)logo profile.png")).toEqual([
+      "Team Secret (Vietnamese Team)logo square.png",
+      "Team Secret (Vietnamese Team)logo profile.png",
+    ]);
+  });
+
+  it("names a file once, and does without the logo of a team that has no page", () => {
+    expect(logoFiles("Gen.G", "Gen.Glogo square.png")).toEqual(["Gen.Glogo square.png"]);
+    // "TBD" has a square file on the wiki, a placeholder.
+    expect(logoFiles("TBD", null)).toEqual([]);
+  });
+});
+
 describe("toEvents", () => {
   it("maps a finished match with the series score", () => {
     expect(toEvents("lec", [row()], now)).toEqual([
@@ -51,6 +66,20 @@ describe("toEvents", () => {
     expect(toEvents("lec", rows, now, logos)[0]?.teams).toMatchObject([
       { name: "G2 Esports", code: "G2", image: "https://static.wikia.nocookie.net/g2.png" },
       { name: "Fnatic", code: null, image: null },
+    ]);
+  });
+
+  it("prefers the square emblem to the logo that carries the team's name", () => {
+    const logos = new Map([
+      ["G2 Esportslogo square.png", "https://img/g2-square"],
+      ["G2 Esportslogo profile.png", "https://img/g2-profile"],
+      ["Fnaticlogo profile.png", "https://img/fnc-profile"],
+    ]);
+    const rows = [row({ Image1: "G2 Esportslogo profile.png", Image2: "Fnaticlogo profile.png" })];
+    expect(toEvents("lec", rows, now, logos)[0]?.teams).toMatchObject([
+      { image: "https://img/g2-square" },
+      // No square emblem on the wiki: the team's own logo is better than none.
+      { image: "https://img/fnc-profile" },
     ]);
   });
 
