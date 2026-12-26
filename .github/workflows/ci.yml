@@ -2,9 +2,9 @@ name: Backend CI
 
 on:
   push:
-    branches: [main, refonte]
+    branches: [main]
   pull_request:
-    branches: [main, refonte]
+    branches: [main]
 
 permissions:
   contents: read
