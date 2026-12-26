@@ -105,7 +105,7 @@ export class RiotClient {
       }
       if (response.status >= 500 && attempt === 0) continue;
 
-      // The personal key expires every 24 h: the usual cause of a 401/403.
+      // Riot answers 401/403 when it refuses the key: missing, invalid or expired.
       const keyRefused = response.status === 401 || response.status === 403;
       console.error(
         `Riot API error ${response.status} on ${routing}${keyRefused ? ": RIOT_API_KEY is missing, invalid or expired" : ""}`,

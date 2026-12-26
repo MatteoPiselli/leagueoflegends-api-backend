@@ -3,8 +3,8 @@ import mongoose from "mongoose";
 import { getEnv } from "../config/env";
 
 /**
- * Database of the rewrite; the old one, `summonerFinder`, is left untouched.
- * MongoDB refuses two names that differ only by case, hence the suffix.
+ * MongoDB refuses two names that differ only by case, and the name without the
+ * suffix was already taken on the cluster.
  */
 export const DB_NAME = "summonerfinder-v2";
 

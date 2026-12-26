@@ -6,33 +6,6 @@ Voir aussi : [acces.md](acces.md) (connexion, liste d'accès, protection de l'AP
 
 SummonerFinder est une app **privée** : une clé Riot personnelle, utilisée par le propriétaire et une liste fermée d'invités (amis, recruteurs). Elle n'est pas destinée au public et ne demandera pas de clé production.
 
-## État avant la refonte (audit du 2026-12-21)
-
-Ce code a été remplacé le 2026-12-26. Cette partie est gardée pour mémoire, elle ne décrit plus l'app.
-
-Express 4.16.4, JavaScript CommonJS, Mongoose 8, `fetch` natif vers l'API Riot, déploiement Vercel (`vercel.json` au format legacy), API ouverte à tous.
-
-```mermaid
-flowchart LR
-  R[routes/*] --> C[controllers/*]
-  C --> S[services/x/xService]
-  S --> AS[xApiService]
-  S --> DS[xDbService]
-  S -. contourne .-> M
-  AS --> A[api/*Api]
-  DS --> M[database/models/*]
-  U[utils/riotRateLimit] --> A
-```
-
-Problèmes majeurs de cet ancien code :
-
-- **Budget Riot** : 101 appels pour une requête de stats champions (limite 100 / 2 min), 429 avalés (`utils/riotRateLimit.js:14`), pause de 120 s incompatible avec Vercel.
-- **Sécurité** : API publique sans rate limit, sans validation, injection NoSQL via `req.query.queueType` (`championDbService.js:7`), paramètres non encodés dans les URL Riot, clé Riot en query string.
-- **Couches** : `*ApiService` passe-plats, doublon `championApi` / `matchApi`, services qui importent directement le modèle `Summoner`.
-- **Erreurs** : try/catch recopié dans chaque controller, message Riot renvoyé au client, pas de 404.
-- **Données** : pas d'index unique, pas de TTL, historique de matchs figé, masteries qui s'accumulent.
-- **Tests** : 6 fichiers d'intégration vides, CI qui ne lance pas les tests.
-
 ## Architecture
 
 Backend en TypeScript, organisé par domaine, en production depuis le 2026-12-26. Seul le serveur Next appelle ce backend.
@@ -41,7 +14,7 @@ Backend en TypeScript, organisé par domaine, en production depuis le 2026-12-26
 src/
   app.ts                    # point d'entrée Vercel : importe express, `export = app`
   create-app.ts             # configureApp() ajoute middlewares et routes ; createApp() pour les tests
-  local.ts                  # écoute locale, `yarn dev` (remplace bin/www)
+  local.ts                  # écoute locale, `yarn dev`
   config/env.ts             # variables validées au démarrage (zod)
   lib/
     db.ts                   # connexion Mongo mise en cache (serverless)
@@ -85,7 +58,7 @@ Express 5.3, zod 4.6, Mongoose 9.13, TypeScript 6.0, Jest 30 + ts-jest 29, Super
 - `vercel.json` ne contient que la région, Paris (`cdg1`) : sans elle, les fonctions tournent à Washington et chaque appel à Riot EUW et à la base traverse l'Atlantique (environ 0,1 s par aller-retour). Pas de `builds` ni de `routes`, qui repasseraient Vercel en mode ancien et couperaient la détection d'Express.
 - Vercel détecte Express sans configuration dans `src/app.ts`, à condition que ce fichier importe lui-même `express` (sinon : `No entrypoint found which imports express`). Le serveur local s'appelle `local.ts` et non `server.ts`, car `src/server.ts` fait aussi partie des points d'entrée que Vercel détecte.
 - Les variables d'environnement sont lues par `node --env-file` (pas de `dotenv`) et validées par zod au premier usage. Le message d'erreur ne cite que les noms des variables.
-- `ORIGIN` disparaît : plus de CORS, le navigateur n'appelle jamais le backend.
+- Pas de CORS : le navigateur n'appelle jamais le backend.
 - Tests : le driver MongoDB 7 charge `os` par un `import()` dynamique, que le bac à sable CJS de Jest refuse sans `--experimental-vm-modules` (métadonnées vides, connexion refusée). `yarn test` lance donc Jest avec ce flag, ce qui couvre tous les clients MongoDB créés pendant les tests.
 
 ### Règles
@@ -263,7 +236,7 @@ flowchart TD
 
 ### Connexion MongoDB
 
-`lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder-v2` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING` ; l'ancienne base `summonerFinder` reste intacte sur le même cluster. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
+`lib/db.ts` ouvre une seule connexion par instance (modèle serverless de la doc Mongoose) : les appels concurrents partagent la même promesse, un échec est oublié pour que l'appel suivant réessaie. Base `summonerfinder-v2` imposée par `dbName`, quel que soit le chemin de `CONNECTION_STRING`. `serverSelectionTimeoutMS` à 5 s au lieu de 30 s, `maxPoolSize` à 3 (chaque instance a son pool). Le middleware `ensureDb` passe devant toutes les routes sauf `/api/health`.
 
 `strictQuery` est activé : un filtre sur un champ absent du schéma est ignoré. `sanitizeFilter` n'est pas activé globalement, car les dépôts utilisent `$gt` / `$lt` ; la protection contre l'injection d'opérateurs vient de zod, qui ne laisse passer que des types primitifs.
 
@@ -284,21 +257,16 @@ flowchart TD
 
 ## Décisions
 
-- 2026-12-21 — Refonte en phases : 0 socle, 1 backend, 2 frontend, 3 contrat d'API.
-- 2026-12-21 — Réécriture complète sur une branche `refonte` (PR des tâches vers `refonte`, bascule unique vers `main`), preview Vercel pour tester.
 - 2026-12-21 — TypeScript, Express 5, zod, `mongodb-memory-server` (versions à confirmer sur Context7).
-- 2026-12-21 — On reste sur Vercel serverless. Nouvelle base MongoDB ; l'ancienne sera supprimée après la bascule.
+- 2026-12-21 — Hébergement sur Vercel, en serverless.
 - 2026-12-21 — Région EUW uniquement, pas de paramètre de région.
 - 2026-12-21 — Durées de cache du tableau ci-dessus ; stats champions sur 20 matchs.
 - 2026-12-21 — Clé Riot personnelle, pas de clé production : app privée, backend accessible seulement depuis le serveur Next.
 - 2026-12-21 — Pas de statistiques de méta (winrate / pickrate par patch) : impossible correctement sans clé production.
 - 2026-12-21 — Pas de courbe des LP. LP par match affiché seulement quand il est certain.
 - 2026-12-21 — Les noms des dépôts ne changent pas ; le CLAUDE.md sera corrigé.
-- 2026-12-21 — L'app actuelle reste en ligne telle quelle jusqu'à la bascule.
 - 2026-12-21 — Pile de la section « Pile » validée (versions vérifiées sur npm et Context7). ESLint 9 au lieu de 10 (Node local 22.14).
 - 2026-12-21 — Point d'entrée Vercel `src/app.ts` (Express sans configuration), serveur local `src/local.ts`.
-- 2026-12-21 — Phase 1 en branches empilées, une PR par tâche vers `refonte`, fusionnées dans l'ordre.
-- 2026-12-21 — L'ancien code JS est supprimé dès le squelette TypeScript.
 - 2026-12-21 — Middlewares dans l'ordre ci-dessus ; limites 60/min par appelant et 300/min par instance ; `X-User-Id` transmis par Next comme clé de limite.
 - 2026-12-21 — `vercel.json` minimal : région Paris (`cdg1`), choix de Matteo ; détection automatique d'Express conservée.
 - 2026-12-21 — « Mettre à jour » : chaque cache du joueur est frais 2 min seulement ; pas de 429, un second clic sert les mêmes données.
@@ -312,7 +280,7 @@ flowchart TD
 - 2026-12-21 — Module summoner : recherche insensible à la casse par `riotIdKey`, cache 24 h, route par PUUID en plus de la route par Riot ID.
 - 2026-12-21 — Client Riot : file 20/s et 100/2 min par hôte, attente max 10 s, un seul nouvel essai sur 429 court ou 5xx, délai 8 s.
 - 2026-12-21 — Connexion MongoDB mise en cache par instance, base `summonerfinder`, `strictQuery` activé, validation zod contre l'injection d'opérateurs.
-- 2026-12-22 — La base de la refonte s'appelle `summonerfinder-v2` : l'ancienne base `summonerFinder` est sur le même cluster et MongoDB refuse deux noms qui ne diffèrent que par la casse, donc toute écriture échouait.
+- 2026-12-22 — La base s'appelle `summonerfinder-v2` : MongoDB refuse deux noms qui ne diffèrent que par la casse, et le nom sans suffixe était déjà pris sur le cluster.
 - 2026-12-23 — Module champion-stats : le filtre `all` est accepté, à la demande de Matteo (« Toutes » doit donner les champions toutes files confondues) ; remplace « pas de filtre toutes » du 2026-12-21. Solo/Duo reste le défaut.
 - 2026-12-23 — Matchs : l'icône de profil de chaque participant (`profileIcon` de Riot) est gardée dans `participants.profileIconId`, `null` pour les matchs enregistrés avant. « Joué avec » rend l'icône du match commun le plus récent qui en a une.
 - 2026-12-23 — À la demande de Matteo, les champions « toutes files » portent sur 40 matchs au lieu de 20 : la liste `all` garde 40 identifiants, les autres vues (liste des matchs, insights, refresh) lisent les 20 premiers. Coût : un joueur jamais vu demande 20 matchs de plus à Riot, soit 42 appels (compte, liste, 40 matchs) sur les 100 permis par 2 minutes ; deux joueurs nouveaux d'affilée passent, le troisième reçoit un 503 `RIOT_RATE_LIMITED` et doit réessayer. Les matchs reçus avant l'échec sont enregistrés quand même : le nouvel essai ne redemande que ceux qui manquent.
@@ -323,7 +291,6 @@ flowchart TD
 - 2026-12-23 — À la demande de Matteo, la liste des matchs se prolonge (« Charger plus de matchs ») : `count` de 1 à 100 sur `/matches`, 100 identifiants gardés par file, `hasMore` dans la réponse, et jamais plus de 20 matchs demandés à Riot par réponse, pour ménager le quota de la clé. Remplace « pagination non prévue en V1 ».
 - 2026-12-23 — À la demande de Matteo, LP par groupe de matchs : quand plusieurs matchs séparent deux relevés, leur total est renvoyé dans `lpGroups` pour le total du jour. Relevé automatique écarté (il épuiserait la clé Riot), estimation par match écartée (ce ne serait pas un chiffre réel).
 - 2026-12-24 — À la demande de Matteo, rangs des joueurs d'un match : relevés à la première ouverture du détail (`GET /api/matches/:matchId/ranks`), puis gardés pour toujours avec le match dans `ranks` et `ranksAt`. File Flex pour un match Flex, Solo/Duo sinon ; `null` pour un joueur non classé ou introuvable ; rien n'est écrit si un seul classement manque. C'est la deuxième écriture permise sur un match enregistré, après le rattrapage des icônes.
-- 2026-12-26 — Bascule faite : la réécriture est sur `main` et en production, `refonte` est supprimée. L'ancienne base `summonerFinder` et la variable `ORIGIN` restent quelques jours, pour pouvoir revenir en arrière.
 
 ## Questions ouvertes
 
