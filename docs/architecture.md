@@ -33,7 +33,7 @@ Problèmes majeurs :
 
 ## Cible
 
-Réécriture complète sur la branche `refonte`, en TypeScript, organisée par domaine. Seul le serveur Next appelle ce backend.
+Backend en TypeScript, organisé par domaine, en production depuis le 2026-12-26. Seul le serveur Next appelle ce backend.
 
 ```
 src/
@@ -316,6 +316,7 @@ flowchart TD
 - 2026-12-23 — À la demande de Matteo, la liste des matchs se prolonge (« Charger plus de matchs ») : `count` de 1 à 100 sur `/matches`, 100 identifiants gardés par file, `hasMore` dans la réponse, et jamais plus de 20 matchs demandés à Riot par réponse, pour ménager le quota de la clé. Remplace « pagination non prévue en V1 ».
 - 2026-12-23 — À la demande de Matteo, LP par groupe de matchs : quand plusieurs matchs séparent deux relevés, leur total est renvoyé dans `lpGroups` pour le total du jour. Relevé automatique écarté (il épuiserait la clé Riot), estimation par match écartée (ce ne serait pas un chiffre réel).
 - 2026-12-24 — À la demande de Matteo, rangs des joueurs d'un match : relevés à la première ouverture du détail (`GET /api/matches/:matchId/ranks`), puis gardés pour toujours avec le match dans `ranks` et `ranksAt`. File Flex pour un match Flex, Solo/Duo sinon ; `null` pour un joueur non classé ou introuvable ; rien n'est écrit si un seul classement manque. C'est la deuxième écriture permise sur un match enregistré, après le rattrapage des icônes.
+- 2026-12-26 — Bascule faite : la réécriture est sur `main` et en production, `refonte` est supprimée. L'ancienne base `summonerFinder` et la variable `ORIGIN` restent quelques jours, pour pouvoir revenir en arrière.
 
 ## Questions ouvertes
 

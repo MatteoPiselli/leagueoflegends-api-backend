@@ -133,17 +133,25 @@ Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md)
 
 Le backend est fusionné en premier, le frontend juste après. Entre les deux, l'ancien frontend ne sait pas parler au nouveau backend : quelques minutes de coupure.
 
-- [ ] 1. Préparation (`chore/p3-preparation`) : suivi détaillé, `.github/copilot-instructions.md` supprimé (il décrivait l'ancienne architecture)
-- [ ] 2. Matteo : variables Vercel de production `INTERNAL_API_TOKEN` et `OWNER_DISCORD_ID` ajoutées, `RIOT_API_KEY` vérifiée ; `CONNECTION_STRING` et `ORIGIN` laissées telles quelles
-- [ ] 3. PR finale `refonte` → `main` ouverte, CI et check Vercel verts
-- [ ] 4. Feu vert de Matteo, fusion (commit de fusion), déploiement de production ; `GET /api/health` sans jeton répond 401
-- [ ] 5. Vérification en prod avec le frontend
-- [ ] 6. Nettoyage : `refonte` retirée de la CI et supprimée, docs et bilan, variable `ORIGIN` retirée de Vercel
-- [ ] 7. Matteo : supprimer l'ancienne base `summonerFinder` dans Atlas après quelques jours sans incident (ne pas confondre avec `summonerfinder-v2`)
+- [x] 1. Préparation (`chore/p3-preparation`) : suivi détaillé, `.github/copilot-instructions.md` supprimé (il décrivait l'ancienne architecture) — [PR #37](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/37)
+- [x] 2. Matteo : variables Vercel de production `INTERNAL_API_TOKEN` et `OWNER_DISCORD_ID` ajoutées, `RIOT_API_KEY` vérifiée ; `CONNECTION_STRING` et `ORIGIN` laissées telles quelles
+- [x] 3. PR finale `refonte` → `main` ouverte, CI et check Vercel verts — [PR #38](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/38)
+- [x] 4. Feu vert de Matteo, fusion (commit de fusion), déploiement de production ; `GET /api/health` sans jeton répond 401
+- [x] 5. Vérification en prod avec le frontend
+- [x] 6. Nettoyage : `refonte` retirée de la CI et supprimée, docs et bilan
+- [ ] 7. Matteo, après quelques jours sans incident : retirer `ORIGIN` de Vercel et supprimer l'ancienne base `summonerFinder` dans Atlas (ne pas confondre avec `summonerfinder-v2`)
 
 Retour arrière : « Instant Rollback » dans Vercel vers le déploiement de `9887d88`. Possible tant que l'ancienne base et `ORIGIN` sont là.
 
 ## Bilan
+
+### Phase 3 (2026-12-26)
+
+- Nouveau backend en production depuis le 2026-12-26 ([PR #38](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/38)), quelques minutes avant le frontend ([PR frontend #60](https://github.com/MatteoPiselli/leagueoflegends-api-frontend/pull/60)). Matteo a essayé l'app connectée et confirmé que tout marche.
+- Vérifié en prod : `/api/health`, `/internal/access/entries` et les fichiers du dépôt répondent 401 sans jeton.
+- Revue de sécurité de tout `src/` avant la bascule : aucune faille relevée.
+- `refonte` supprimée ; les PR partent désormais de `main` et y reviennent.
+- Reste à faire par Matteo : la tâche 7. Tant qu'elle n'est pas faite, le retour arrière reste possible.
 
 ### Phase 1 (2026-12-21)
 
