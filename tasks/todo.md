@@ -149,6 +149,13 @@ Retour arrière : « Instant Rollback » dans Vercel vers le déploiement de `98
   - [x] `/simplify` et `/security-review` (aucune faille), accueil essayé en local sur une base vide avec les vraies données de Leaguepedia
   - [ ] Prévu : PR vers `main`, CI et check Vercel, déploiement
 
+- [ ] Réponses de Riot validées par zod avant toute écriture (`fix/validation-reponses-riot`, 2026-12-26) : un champ renommé par Riot était enregistré manquant, pour toujours dans le cas d'un match
+  - [x] Tests des matchs illisibles, en échec sur l'ancien code
+  - [x] `riot.get(routing, path, schema)`, schémas `<module>.riot.ts`, match illisible ignoré, `docs/architecture.md`
+  - [x] Essai avec le vrai Riot sur une base en mémoire (2 joueurs, 80 matchs, aucun rejeté), `/simplify`
+  - [x] `/security-review` : aucune faille
+  - [ ] Prévu : commit, PR vers `main`, CI et check Vercel
+
 ## Bilan
 
 ### Phase 3 (2026-12-26)

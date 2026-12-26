@@ -136,12 +136,13 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 
 ### Client Riot
 
-`lib/riot/client.ts` est le seul point d'accès à l'API Riot (`riot.get(routing, path)`).
+`lib/riot/client.ts` est le seul point d'accès à l'API Riot (`riot.get(routing, path, schema)`).
 
 - Hôtes fixes : `euw1` (summoner, league, maîtrises) et `europe` (compte, matchs). La clé part dans l'en-tête `X-Riot-Token`, jamais dans l'URL ni dans les logs.
 - Les chemins se construisent avec le gabarit `riotPath`, qui encode chaque valeur (`Nom#TAG`, espaces, accents, `../`).
 - File d'attente en mémoire par hôte (`rate-limiter.ts`) : 20 requêtes/s et 100 requêtes/2 min, les limites d'une clé personnelle. Les créneaux sont attribués dans l'ordre ; si le prochain créneau libre est à plus de 10 s, 503 `RIOT_RATE_LIMITED` (avec `retryAfterSeconds`) plutôt qu'une fonction Vercel qui attend.
-- 429 : l'hôte est bloqué pendant `Retry-After` si Riot indique une limite d'application (`X-Rate-Limit-Type: application` ou absent) ; une limite de méthode ou de service ne bloque que l'appel en cours ; un seul nouvel essai si l'attente est de 5 s au plus, sinon 503. 5xx : un nouvel essai, puis 502 `RIOT_UNAVAILABLE`. 401/403 : 502 et un log qui pointe la clé (absente, invalide ou expirée). 404 : `RiotNotFoundError`, que chaque service traduit (joueur inconnu, etc.). Délai de 8 s par appel, sinon 504 `RIOT_TIMEOUT`.
+- 429 : l'hôte est bloqué pendant `Retry-After` si Riot indique une limite d'application (`X-Rate-Limit-Type: application` ou absent) ; une limite de méthode ou de service ne bloque que l'appel en cours ; un seul nouvel essai si l'attente est de 5 s au plus, sinon 503. 5xx : un nouvel essai, puis 502 `RIOT_UNAVAILABLE`. 401/403 : 502 et un log qui pointe la clé (absente, invalide ou expirée). 404 : `RiotNotFoundError`, que chaque service traduit (joueur inconnu, etc.). Délai de 8 s par appel, sinon 504 `RIOT_TIMEOUT`, y compris pendant la lecture du corps.
+- Chaque réponse est validée par un schéma zod avant d'atteindre un service (`<module>.riot.ts`, seulement les champs utilisés, les autres sont retirés). Champ absent, mauvais type ou JSON invalide : 502 `RIOT_BAD_RESPONSE`, rien n'est écrit, et le log cite les champs en cause (cinq au plus), jamais leurs valeurs. Mongoose ne le ferait pas : les écritures passent par des `updateOne`, qui n'appliquent pas `required`.
 - Aucune réponse de Riot n'est renvoyée telle quelle au client.
 - Limite connue : la file vit dans chaque instance Vercel. Plusieurs instances simultanées peuvent dépasser ensemble le budget de la clé ; le chemin 429 reste alors le garde-fou (voir Questions ouvertes).
 
@@ -190,7 +191,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - Le détail d'un match est stocké pour toujours (`matches`, `matchId` unique) : seuls les matchs absents de la base sont demandés à Riot, en parallèle, dans la limite de la file du client Riot. L'écriture (`$setOnInsert`) supporte deux requêtes simultanées.
 - Chaque match garde les 10 participants avec les champs affichés (Riot ID, icône de profil (`null` pour les matchs enregistrés avant le 2026-12-23 que le rattrapage n'a pas repris), champion, rôle, KDA, CS, or, dégâts, vision, objets, sorts, rune principale, arbre secondaire) et un indicateur `remake`.
 - Chaque match Solo/Duo ou Flex de la liste reçoit `lpChange` quand il est seul entre deux relevés ; la réponse porte aussi `lpGroups`, les LP par groupe de matchs (voir « LP par match et par groupe de matchs »).
-- Un match listé que Riot ne sert plus est ignoré ; une autre erreur Riot fait échouer la requête. 404 `SUMMONER_NOT_FOUND` pour un PUUID inconnu, 404 `MATCH_NOT_FOUND` pour un match inconnu.
+- Un match listé que Riot ne sert plus, ou dont la réponse est illisible, est ignoré et pas enregistré : il est redemandé à la lecture suivante. Si aucun match de la liste ne peut être lu, 502 `RIOT_BAD_RESPONSE` plutôt qu'une liste vide. Une autre erreur Riot fait échouer la requête. 404 `SUMMONER_NOT_FOUND` pour un PUUID inconnu, 404 `MATCH_NOT_FOUND` pour un match inconnu.
 
 #### Rangs des joueurs d'un match
 
@@ -291,6 +292,7 @@ flowchart TD
 - 2026-12-23 — À la demande de Matteo, la liste des matchs se prolonge (« Charger plus de matchs ») : `count` de 1 à 100 sur `/matches`, 100 identifiants gardés par file, `hasMore` dans la réponse, et jamais plus de 20 matchs demandés à Riot par réponse, pour ménager le quota de la clé. Remplace « pagination non prévue en V1 ».
 - 2026-12-23 — À la demande de Matteo, LP par groupe de matchs : quand plusieurs matchs séparent deux relevés, leur total est renvoyé dans `lpGroups` pour le total du jour. Relevé automatique écarté (il épuiserait la clé Riot), estimation par match écartée (ce ne serait pas un chiffre réel).
 - 2026-12-24 — À la demande de Matteo, rangs des joueurs d'un match : relevés à la première ouverture du détail (`GET /api/matches/:matchId/ranks`), puis gardés pour toujours avec le match dans `ranks` et `ranksAt`. File Flex pour un match Flex, Solo/Duo sinon ; `null` pour un joueur non classé ou introuvable ; rien n'est écrit si un seul classement manque. C'est la deuxième écriture permise sur un match enregistré, après le rattrapage des icônes.
+- 2026-12-26 — Réponses de Riot validées par zod dans `riot.get`, schéma obligatoire. Un match illisible est ignoré pour ne pas bloquer tout le profil ; tous illisibles, c'est une erreur. Les files classées non affichées sont écartées avant la validation.
 
 ## Questions ouvertes
 

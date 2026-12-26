@@ -2,7 +2,8 @@ import { isFresh } from "../../lib/cache";
 import { playerNotFound } from "../../lib/errors";
 import { orNotFound, riot, riotPath } from "../../lib/riot/client";
 import * as repository from "./masteries.repository";
-import type { Masteries, Mastery, RiotMastery } from "./masteries.types";
+import { riotMasteries, type RiotMastery } from "./masteries.riot";
+import type { Masteries, Mastery } from "./masteries.types";
 
 export const MASTERIES_CACHE_MS = 60 * 60 * 1000;
 export const TOP_COUNT = 3;
@@ -22,9 +23,10 @@ export async function getMasteries(puuid: string, now = Date.now(), maxAgeMs = M
   if (cached && isFresh(cached.updatedAt, maxAgeMs, now)) return cached;
 
   const top = await orNotFound(
-    riot.get<RiotMastery[]>(
+    riot.get(
       "platform",
       riotPath`/lol/champion-mastery/v4/champion-masteries/by-puuid/${puuid}/top?count=${TOP_COUNT}`,
+      riotMasteries,
     ),
     () => playerNotFound(),
   );

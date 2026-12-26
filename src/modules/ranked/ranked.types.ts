@@ -1,14 +1,3 @@
-/** Riot league-v4 `/entries/by-puuid`, one per queue the player is placed in. */
-export interface RiotLeagueEntry {
-  queueType: string;
-  tier: string;
-  rank: string;
-  leaguePoints: number;
-  wins: number;
-  losses: number;
-  hotStreak: boolean;
-}
-
 export const QUEUES = { RANKED_SOLO_5x5: "solo", RANKED_FLEX_SR: "flex" } as const;
 export type Queue = (typeof QUEUES)[keyof typeof QUEUES];
 

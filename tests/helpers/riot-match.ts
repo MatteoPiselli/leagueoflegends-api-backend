@@ -1,4 +1,4 @@
-import type { RiotMatch, RiotParticipant } from "../../src/modules/matches/matches.types";
+import type { RiotMatch, RiotParticipant } from "../../src/modules/matches/matches.riot";
 
 /** A Riot participant with plausible stats; override what the test needs. */
 export function riotParticipant(puuid: string, extra: Partial<RiotParticipant> = {}): RiotParticipant {
@@ -53,10 +53,6 @@ export function riotMatch(
       gameEndTimestamp: endedAt,
       gameVersion: "16.24.1",
       queueId,
-      teams: [
-        { teamId: 100, win },
-        { teamId: 200, win: !win },
-      ],
       participants: [riotParticipant(puuid, { win, gameEndedInEarlySurrender: remake }), ...others],
     },
   };

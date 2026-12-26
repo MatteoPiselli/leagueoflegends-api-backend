@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import type { z } from "zod";
 import { getEnv } from "../../config/env";
 import { AppError } from "../errors";
 import { PERSONAL_KEY_WINDOWS, RateLimiter } from "./rate-limiter";
@@ -23,6 +24,30 @@ export class RiotNotFoundError extends Error {
   }
 }
 
+/** Riot answered 200 with something we cannot read: not JSON, or a field missing or of another type. */
+export class RiotBadResponseError extends AppError {
+  constructor() {
+    super(502, "RIOT_BAD_RESPONSE", "Unexpected answer from the Riot API");
+    this.name = "RiotBadResponseError";
+  }
+}
+
+function unreadable(what: string): RiotBadResponseError {
+  console.error(`Riot API answer unreadable: ${what}`);
+  return new RiotBadResponseError();
+}
+
+/** Fields named in the log for one unreadable answer: a renamed field is wrong for all ten players. */
+const MAX_LOGGED_FIELDS = 5;
+
+/** Riot's answer as `schema` describes it, other fields dropped. The log names the wrong fields, never their values. */
+export function readAnswer<S extends z.ZodType>(schema: S, answer: unknown): z.output<S> {
+  const result = schema.safeParse(answer);
+  if (result.success) return result.data;
+  const fields = result.error.issues.slice(0, MAX_LOGGED_FIELDS).map((issue) => issue.path.join(".") || "(root)");
+  throw unreadable(fields.join(", "));
+}
+
 /** Turns Riot's 404 into the caller's own error (unknown player...); other errors pass through. */
 export async function orNotFound<T>(request: Promise<T>, notFound: () => Error): Promise<T> {
   try {
@@ -30,6 +55,26 @@ export async function orNotFound<T>(request: Promise<T>, notFound: () => Error):
   } catch (error) {
     if (error instanceof RiotNotFoundError) throw notFound();
     throw error;
+  }
+}
+
+const nameOf = (error: unknown) => (error as { name?: unknown } | null)?.name;
+
+/** What a call that never got its full answer becomes. */
+function transportError(error: unknown): AppError {
+  // AbortSignal.timeout rejects with a DOMException named "TimeoutError".
+  return nameOf(error) === "TimeoutError"
+    ? new AppError(504, "RIOT_TIMEOUT", "Riot API did not answer in time")
+    : new AppError(502, "RIOT_UNAVAILABLE", "Riot API is unavailable");
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch (error) {
+    if (nameOf(error) === "SyntaxError") throw unreadable("not JSON");
+    // The connection broke, or time ran out, while the body was read.
+    throw transportError(error);
   }
 }
 
@@ -80,9 +125,10 @@ export class RiotClient {
 
   /**
    * GET a Riot endpoint. `path` must come from `riotPath` so user input is
-   * encoded. Throws RiotNotFoundError on 404 and AppError on anything else.
+   * encoded, and `schema` describes the answer. Throws RiotNotFoundError on 404 and AppError on
+   * anything else, an answer that does not fit `schema` included.
    */
-  async get<T>(routing: RiotRouting, path: string): Promise<T> {
+  async get<S extends z.ZodType>(routing: RiotRouting, path: string, schema: S): Promise<z.output<S>> {
     const limiter = this.limiters[routing];
     // One retry: after a short 429, or after a 5xx.
     for (let attempt = 0; ; attempt++) {
@@ -91,7 +137,7 @@ export class RiotClient {
       if (wait > 0) await this.sleep(wait);
 
       const response = await this.send(`${RIOT_HOSTS[routing]}${path}`);
-      if (response.ok) return (await response.json()) as T;
+      if (response.ok) return readAnswer(schema, await readJson(response));
       if (response.status === 404) throw new RiotNotFoundError();
 
       if (response.status === 429) {
@@ -121,11 +167,7 @@ export class RiotClient {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (error) {
-      // AbortSignal.timeout rejects with a DOMException named "TimeoutError".
-      if ((error as { name?: unknown } | null)?.name === "TimeoutError") {
-        throw new AppError(504, "RIOT_TIMEOUT", "Riot API did not answer in time");
-      }
-      throw new AppError(502, "RIOT_UNAVAILABLE", "Riot API is unavailable");
+      throw transportError(error);
     }
   }
 }

@@ -2,15 +2,16 @@ import { isFresh } from "../../lib/cache";
 import { playerNotFound } from "../../lib/errors";
 import { orNotFound, riot, riotPath } from "../../lib/riot/client";
 import * as repository from "./summoner.repository";
-import type { RiotAccount, RiotSummoner, Summoner } from "./summoner.types";
+import { type RiotAccount, riotAccount, type RiotSummoner, riotSummoner } from "./summoner.riot";
+import type { Summoner } from "./summoner.types";
 
 export const SUMMONER_CACHE_MS = 24 * 60 * 60 * 1000;
 
 const notFound = () => playerNotFound("No EUW player with this Riot ID");
 
-const fetchAccount = (path: string) => orNotFound(riot.get<RiotAccount>("regional", path), notFound);
+const fetchAccount = (path: string) => orNotFound(riot.get("regional", path, riotAccount), notFound);
 const fetchProfile = (puuid: string) =>
-  orNotFound(riot.get<RiotSummoner>("platform", riotPath`/lol/summoner/v4/summoners/by-puuid/${puuid}`), notFound);
+  orNotFound(riot.get("platform", riotPath`/lol/summoner/v4/summoners/by-puuid/${puuid}`, riotSummoner), notFound);
 
 function save(account: RiotAccount, profile: RiotSummoner): Promise<Summoner> {
   return repository.save({

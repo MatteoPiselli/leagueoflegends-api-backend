@@ -1,6 +1,7 @@
 import * as repository from "../../../../src/modules/masteries/masteries.repository";
 import { getMasteries, MASTERIES_CACHE_MS, toMastery } from "../../../../src/modules/masteries/masteries.service";
-import type { Mastery, RiotMastery } from "../../../../src/modules/masteries/masteries.types";
+import type { RiotMastery } from "../../../../src/modules/masteries/masteries.riot";
+import type { Mastery } from "../../../../src/modules/masteries/masteries.types";
 import { mockRiot } from "../../../helpers/riot";
 
 jest.mock("../../../../src/modules/masteries/masteries.repository", () => ({

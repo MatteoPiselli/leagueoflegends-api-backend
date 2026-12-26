@@ -47,6 +47,15 @@ describe("GET /api/summoners/:puuid/masteries", () => {
     await expect(MasteriesModel.countDocuments({ puuid: PUUID })).resolves.toBe(1);
   });
 
+  it("answers 502 and stores nothing when Riot leaves out the points", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    mockRiot({ [PATH]: [{ ...riotMastery(1), championPoints: undefined }] });
+    const res = await asNext(createApp()).get(`/api/summoners/${PUUID}/masteries`);
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe("RIOT_BAD_RESPONSE");
+    await expect(MasteriesModel.countDocuments()).resolves.toBe(0);
+  });
+
   it("answers 404 for an unknown PUUID and 400 for a malformed one", async () => {
     mockRiot({});
     const app = asNext(createApp());

@@ -18,6 +18,8 @@ const soloIds = (ids: unknown) => matchIdsRoutes(PUUID, { solo: ids });
 // The three lists are asked at once: their order is not fixed, so paths are compared sorted.
 const listPaths = Object.keys(matchIdsRoutes(PUUID)).sort();
 const matchPath = (id: string) => `/lol/match/v5/matches/${id}`;
+/** The match IDs of a list answer. */
+const listed = (body: unknown) => (body as { data: { matches: { matchId: string }[] } }).data.matches.map((m) => m.matchId);
 
 describe("GET /api/summoners/:puuid/matches", () => {
   it("lists the last matches, newest first, and stores each match once", async () => {
@@ -145,6 +147,56 @@ describe("GET /api/summoners/:puuid/matches", () => {
     expect(get.mock.calls.map((call) => call[1]).filter((path) => path.startsWith("/lol/match/"))).toEqual(["/lol/match/v5/matches/EUW1_1"]);
   });
 
+  describe("when Riot's answer for a match is not the expected one", () => {
+    /** A match whose players have lost one field, as if Riot had renamed it. */
+    const unreadable = (id: string, field: "goldEarned" | "totalMinionsKilled" = "goldEarned") => {
+      const match = riotMatch(id, PUUID);
+      for (const p of match.info.participants) delete (p as Partial<typeof p>)[field];
+      return match;
+    };
+    beforeEach(() => {
+      jest.spyOn(console, "error").mockImplementation(() => undefined);
+    });
+
+    it.each(["goldEarned", "totalMinionsKilled"] as const)("skips a match without %s, stores nothing of it, and lists the others", async (field) => {
+      const routes = { ...soloIds(["EUW1_2", "EUW1_1"]), [matchPath("EUW1_1")]: riotMatch("EUW1_1", PUUID) };
+      mockRiot({ ...routes, [matchPath("EUW1_2")]: unreadable("EUW1_2", field) });
+      const app = asNext(createApp());
+      const ids = async () => listed((await app.get(`/api/summoners/${PUUID}/matches`)).body);
+
+      expect(await ids()).toEqual(["EUW1_1"]);
+      await expect(MatchModel.distinct("matchId")).resolves.toEqual(["EUW1_1"]);
+
+      // Once the answer can be read, the match comes back by itself.
+      mockRiot({ ...routes, [matchPath("EUW1_2")]: riotMatch("EUW1_2", PUUID) });
+      expect(await ids()).toEqual(["EUW1_2", "EUW1_1"]);
+    });
+
+    it("answers 502 rather than an empty list when no match can be read", async () => {
+      mockRiot({ ...soloIds(["EUW1_1"]), [matchPath("EUW1_1")]: unreadable("EUW1_1") });
+      const res = await asNext(createApp()).get(`/api/summoners/${PUUID}/matches`);
+      expect(res.status).toBe(502);
+      expect(res.body.error.code).toBe("RIOT_BAD_RESPONSE");
+      await expect(MatchModel.countDocuments()).resolves.toBe(0);
+    });
+
+    it("does not take a match without players for a complete one", async () => {
+      const empty = riotMatch("EUW1_1", PUUID);
+      empty.info.participants = [];
+      mockRiot({ [matchPath("EUW1_1")]: empty });
+      expect((await asNext(createApp()).get("/api/matches/EUW1_1")).status).toBe(502);
+      await expect(MatchModel.countDocuments()).resolves.toBe(0);
+    });
+
+    it("answers 502 for a single match, and for a list of IDs that is not one", async () => {
+      mockRiot({ ...soloIds({ ids: [] }), [matchPath("EUW1_1")]: unreadable("EUW1_1") });
+      const app = asNext(createApp());
+      expect((await app.get("/api/matches/EUW1_1")).status).toBe(502);
+      expect((await app.get(`/api/summoners/${PUUID}/matches`)).status).toBe(502);
+      await expect(MatchListModel.countDocuments({ queue: "solo" })).resolves.toBe(0);
+    });
+  });
+
   it("adds the LP of a match only when the readings make it certain", async () => {
     await LpSnapshotModel.insertMany([
       { puuid: PUUID, queue: "solo", tier: "GOLD", division: "II", lp: 40, wins: 10, losses: 10, at: new Date(min(0)) },
@@ -173,7 +225,6 @@ describe("GET /api/summoners/:puuid/matches", () => {
   describe("with a count", () => {
     const ids = (length: number) => Array.from({ length }, (_, i) => `EUW1_${length - i}`);
     const matches = (list: string[]) => Object.fromEntries(list.map((id) => [matchPath(id), riotMatch(id, PUUID)]));
-    const listed = (body: unknown) => (body as { data: { matches: { matchId: string }[] } }).data.matches.map((m) => m.matchId);
 
     it("lists 20 matches unless more are asked for, and says when older ones exist", async () => {
       const all = ids(35);

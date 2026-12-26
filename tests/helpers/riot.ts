@@ -1,4 +1,4 @@
-import { riot, RiotNotFoundError } from "../../src/lib/riot/client";
+import { readAnswer, riot, RiotNotFoundError } from "../../src/lib/riot/client";
 import { type Queue, QUEUE_IDS, QUEUES } from "../../src/modules/matches/matches.types";
 
 type Routes = Record<string, unknown>;
@@ -14,12 +14,15 @@ export function matchIdsRoutes(puuid: string, lists: Partial<Record<Queue, unkno
 
 /**
  * Replaces the shared Riot client with canned answers keyed by path.
- * A path missing from `routes` answers like a Riot 404.
+ * The answers go through the real schemas, as those of Riot do. A path missing from `routes` answers like a Riot 404.
  */
 export function mockRiot(routes: Routes) {
-  return jest.spyOn(riot, "get").mockImplementation((_routing, path) => {
-    if (!(path in routes)) return Promise.reject(new RiotNotFoundError());
-    const answer = routes[path];
-    return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
-  });
+  return jest.spyOn(riot, "get").mockImplementation((_routing, path, schema) =>
+    Promise.resolve().then(() => {
+      if (!(path in routes)) throw new RiotNotFoundError();
+      const answer = routes[path];
+      if (answer instanceof Error) throw answer;
+      return readAnswer(schema, answer);
+    }),
+  );
 }
