@@ -143,6 +143,12 @@ Le backend est fusionné en premier, le frontend juste après. Entre les deux, l
 
 Retour arrière : « Instant Rollback » dans Vercel vers le déploiement de `9887d88`. Possible tant que l'ancienne base et `ORIGIN` sont là.
 
+## Correctifs après la V1
+
+- [x] « Derniers résultats » absent de l'accueil pendant l'intersaison (signalé par Matteo le 2026-12-26) : la requête Leaguepedia remonte à 180 jours au lieu de 30, du plus récent au plus ancien ; test, `docs/esport.md`
+  - [x] `/simplify` et `/security-review` (aucune faille), accueil essayé en local sur une base vide avec les vraies données de Leaguepedia
+  - [ ] Prévu : PR vers `main`, CI et check Vercel, déploiement
+
 ## Bilan
 
 ### Phase 3 (2026-12-26)

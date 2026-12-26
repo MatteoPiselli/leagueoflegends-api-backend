@@ -1,4 +1,5 @@
-import { logoFiles, overviewPattern, toEvents, toLogos } from "../../../../src/lib/esport/leaguepedia";
+import { getSchedule, logoFiles, overviewPattern, toEvents, toLogos } from "../../../../src/lib/esport/leaguepedia";
+import { mockFetch } from "../../../helpers/esport";
 
 const now = new Date("2026-06-10T12:00:00Z");
 const row = (extra: Record<string, string | null> = {}) => ({
@@ -24,6 +25,20 @@ describe("overviewPattern", () => {
 
   it("leaves the online qualifiers of the Esports World Cup out", () => {
     expect(overviewPattern("ewc", 2026)).toBe("Esports World Cup 2026");
+  });
+});
+
+describe("getSchedule", () => {
+  it("still asks for the last results between two seasons, and for the matches to come first", async () => {
+    const fetch = mockFetch({ "action=cargoquery": { cargoquery: [] } });
+    await getSchedule("lec", new Date("2026-12-26T12:00:00Z"));
+
+    const query = new URL(fetch.mock.calls[0]![0]).searchParams;
+    expect(query.get("where")).toBe(
+      '(MS.OverviewPage LIKE "LEC/2026 Season/%" OR MS.OverviewPage LIKE "LEC/2027 Season/%")' +
+        ' AND MS.DateTime_UTC >= "2026-06-29 12:00:00" AND MS.DateTime_UTC <= "2027-01-25 12:00:00"',
+    );
+    expect(query.get("order_by")).toBe("MS.DateTime_UTC DESC");
   });
 });
 
