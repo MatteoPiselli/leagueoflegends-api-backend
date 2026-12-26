@@ -131,9 +131,17 @@ Plan validé par Matteo le 2026-12-21. Détail dans [acces.md](../docs/acces.md)
 
 ## Phase 3 — Bascule
 
-- [ ] PR finale `refonte` → `main`, fusionnée en même temps que celle du frontend
-- [ ] Variables Vercel de prod à jour, vérification en prod
-- [ ] Supprimer l'ancienne base MongoDB
+Le backend est fusionné en premier, le frontend juste après. Entre les deux, l'ancien frontend ne sait pas parler au nouveau backend : quelques minutes de coupure.
+
+- [ ] 1. Préparation (`chore/p3-preparation`) : suivi détaillé, `.github/copilot-instructions.md` supprimé (il décrivait l'ancienne architecture)
+- [ ] 2. Matteo : variables Vercel de production `INTERNAL_API_TOKEN` et `OWNER_DISCORD_ID` ajoutées, `RIOT_API_KEY` vérifiée ; `CONNECTION_STRING` et `ORIGIN` laissées telles quelles
+- [ ] 3. PR finale `refonte` → `main` ouverte, CI et check Vercel verts
+- [ ] 4. Feu vert de Matteo, fusion (commit de fusion), déploiement de production ; `GET /api/health` sans jeton répond 401
+- [ ] 5. Vérification en prod avec le frontend
+- [ ] 6. Nettoyage : `refonte` retirée de la CI et supprimée, docs et bilan, variable `ORIGIN` retirée de Vercel
+- [ ] 7. Matteo : supprimer l'ancienne base `summonerFinder` dans Atlas après quelques jours sans incident (ne pas confondre avec `summonerfinder-v2`)
+
+Retour arrière : « Instant Rollback » dans Vercel vers le déploiement de `9887d88`. Possible tant que l'ancienne base et `ORIGIN` sont là.
 
 ## Bilan
 
