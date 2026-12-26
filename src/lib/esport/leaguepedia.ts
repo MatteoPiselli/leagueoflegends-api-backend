@@ -4,8 +4,10 @@ import type { EsportEvent, League } from "./types";
 const API = "https://lol.fandom.com/api.php";
 /** Leaguepedia asks API clients to name themselves. */
 const USER_AGENT = "SummonerFinder/1.0 (esport schedule)";
-/** Matches from this long ago to this far ahead. */
-const WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Far enough back to find the last results between two seasons: the LEC stops from September to January. */
+const PAST_MS = 180 * DAY_MS;
+const AHEAD_MS = 30 * DAY_MS;
 /** Width asked for a logo: the app shows it in a square of 30 px, twice that on dense screens. */
 const LOGO_WIDTH = 96;
 /** Logos must not make the matches late: the home page gives up on the whole block after 12 s. */
@@ -156,10 +158,10 @@ async function getLogos(files: string[]): Promise<Map<string, string>> {
   return new Map(answers.flat());
 }
 
-/** Matches of the league within 30 days of now, from Leaguepedia's Cargo API. */
+/** Recent and coming matches of the league, latest first, from Leaguepedia's Cargo API. */
 export async function getSchedule(league: League, now = new Date()): Promise<EsportEvent[]> {
-  const from = new Date(now.getTime() - WINDOW_MS);
-  const to = new Date(now.getTime() + WINDOW_MS);
+  const from = new Date(now.getTime() - PAST_MS);
+  const to = new Date(now.getTime() + AHEAD_MS);
   // Values come from our own league list and dates, never from the request.
   // Around New Year the window spans two seasons.
   const seasons = [...new Set([from.getUTCFullYear(), to.getUTCFullYear()])]
@@ -180,7 +182,8 @@ export async function getSchedule(league: League, now = new Date()): Promise<Esp
       "MS.MatchId,MS.Team1,MS.Team2,MS.Team1Score,MS.Team2Score,MS.Winner,MS.BestOf,MS.DateTime_UTC,MS.Tab," +
       "T1.Short=Short1,T1.Image=Image1,T2.Short=Short2,T2.Image=Image2",
     where,
-    order_by: "MS.DateTime_UTC ASC",
+    // Latest first: past the limit, the oldest results are cut, never the matches to come.
+    order_by: "MS.DateTime_UTC DESC",
     limit: "200",
   });
   const body = await fetchJson<{ cargoquery?: { title: CargoRow }[]; error?: { code: string } }>(
