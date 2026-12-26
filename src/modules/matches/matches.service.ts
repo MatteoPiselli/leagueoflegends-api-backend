@@ -1,9 +1,10 @@
 import { isFresh } from "../../lib/cache";
 import { AppError, playerNotFound } from "../../lib/errors";
-import { orNotFound, riot, RiotNotFoundError, riotPath } from "../../lib/riot/client";
+import { orNotFound, riot, RiotBadResponseError, RiotNotFoundError, riotPath } from "../../lib/riot/client";
 import { getLpReadings, getRanked } from "../ranked/ranked.service";
 import { LEAGUE_LAG_MS, lpGroups, rankedQueueOf } from "./lp-change";
 import * as repository from "./matches.repository";
+import { type RiotMatch, riotMatch, riotMatchIds, type RiotParticipant } from "./matches.riot";
 import {
   type LpGroup,
   type Match,
@@ -15,8 +16,6 @@ import {
   QUEUE_IDS,
   type QueueFilter,
   QUEUES,
-  type RiotMatch,
-  type RiotParticipant,
 } from "./matches.types";
 
 export const MATCH_LIST_CACHE_MS = 5 * 60 * 1000;
@@ -46,7 +45,7 @@ function toParticipant(p: RiotParticipant): Participant {
     puuid: p.puuid,
     gameName: p.riotIdGameName,
     tagLine: p.riotIdTagline,
-    profileIconId: Number.isSafeInteger(p.profileIcon) ? p.profileIcon! : null,
+    profileIconId: p.profileIcon ?? null,
     championId: p.championId,
     championName: p.championName,
     champLevel: p.champLevel,
@@ -83,9 +82,11 @@ export function toMatch({ metadata, info }: RiotMatch): Match {
 /** A match Riot no longer serves is skipped rather than failing the whole list. */
 async function fetchMatch(matchId: string): Promise<Match | undefined> {
   try {
-    return toMatch(await riot.get<RiotMatch>("regional", riotPath`/lol/match/v5/matches/${matchId}`));
+    return toMatch(await riot.get("regional", riotPath`/lol/match/v5/matches/${matchId}`, riotMatch));
   } catch (error) {
     if (error instanceof RiotNotFoundError) return undefined;
+    // The client names the wrong fields, not the match they belong to.
+    if (error instanceof RiotBadResponseError) console.error(`Match ${matchId} left out: unreadable`);
     throw error;
   }
 }
@@ -94,7 +95,9 @@ async function fetchMatch(matchId: string): Promise<Match | undefined> {
  * Stored matches first; the missing ones come from Riot and are stored for good. No more than
  * `budget` of them are asked for: the list then stops before the first match left out, and is not
  * `complete`. A match Riot no longer serves is never stored, so it is asked for again each time and
- * takes one place of the budget: accepted, such matches are rare and the budget still holds.
+ * takes one place of the budget: accepted, such matches are rare and the budget still holds. The same
+ * goes for a match whose answer cannot be read, so that one odd match never hides the others; it comes
+ * back once the answer or our schema is fixed. When nothing at all can be read, that is an error.
  */
 async function loadWithin(matchIds: string[], budget: number): Promise<{ matches: Match[]; complete: boolean }> {
   const stored = await repository.findMatches(matchIds);
@@ -107,11 +110,14 @@ async function loadWithin(matchIds: string[], budget: number): Promise<{ matches
   const answers = await Promise.allSettled(missing.slice(0, budget).map(fetchMatch));
   const fetched = answers.flatMap((answer) => (answer.status === "fulfilled" && answer.value ? [answer.value] : []));
   await repository.insertMatches(fetched);
-  const failure = answers.find((answer) => answer.status === "rejected");
-  if (failure) throw failure.reason;
+  const failures = answers.filter((answer) => answer.status === "rejected");
+  const fatal = failures.find(({ reason }) => !(reason instanceof RiotBadResponseError));
+  if (fatal) throw fatal.reason;
 
   const byId = new Map([...stored, ...fetched].map((m) => [m.matchId, m]));
-  return { matches: listed.flatMap((id) => byId.get(id) ?? []), complete };
+  const matches = listed.flatMap((id) => byId.get(id) ?? []);
+  if (matches.length === 0 && failures.length > 0) throw new RiotBadResponseError();
+  return { matches, complete };
 }
 
 /** Every listed match, whatever it costs: for the views that count a fixed number of them. */
@@ -164,9 +170,10 @@ async function getQueueMatchIds(puuid: string, queue: Queue, now: number, maxAge
   if (cached && isFresh(cached.updatedAt, maxAgeMs, now)) return cached;
 
   const matchIds = await orNotFound(
-    riot.get<string[]>(
+    riot.get(
       "regional",
       riotPath`/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=${MATCH_IDS_KEPT}&queue=${QUEUE_IDS[queue]}`,
+      riotMatchIds,
     ),
     () => playerNotFound(),
   );

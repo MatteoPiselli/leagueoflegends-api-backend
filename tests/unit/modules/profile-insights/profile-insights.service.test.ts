@@ -1,5 +1,5 @@
 import { toMatch } from "../../../../src/modules/matches/matches.service";
-import type { RiotMatch } from "../../../../src/modules/matches/matches.types";
+import type { RiotMatch } from "../../../../src/modules/matches/matches.riot";
 import { playedGames } from "../../../../src/modules/matches/played-games";
 import {
   byDay,

@@ -1,11 +1,3 @@
-/** Riot champion-mastery-v4 `/champion-masteries/by-puuid/{puuid}/top`. */
-export interface RiotMastery {
-  championId: number;
-  championLevel: number;
-  championPoints: number;
-  lastPlayTime: number;
-}
-
 export interface Mastery {
   championId: number;
   level: number;

@@ -55,6 +55,16 @@ describe("GET /api/summoners/:puuid/ranked", () => {
     await expect(LpSnapshotModel.countDocuments({ puuid: PUUID })).resolves.toBe(2);
   });
 
+  it("answers 502 and stores nothing when Riot leaves out the LP", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    mockRiot({ [PATH]: [{ ...soloRiot, leaguePoints: undefined }] });
+    const res = await asNext(createApp()).get(`/api/summoners/${PUUID}/ranked`);
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe("RIOT_BAD_RESPONSE");
+    await expect(RankedModel.countDocuments()).resolves.toBe(0);
+    await expect(LpSnapshotModel.countDocuments()).resolves.toBe(0);
+  });
+
   it("answers 404 for an unknown PUUID", async () => {
     mockRiot({});
     const res = await asNext(createApp()).get(`/api/summoners/${PUUID}/ranked`);

@@ -1,7 +1,7 @@
 import { riot, RiotNotFoundError, riotPath } from "../../lib/riot/client";
 import * as repository from "./matches.repository";
+import { riotMatch } from "./matches.riot";
 import { toMatch } from "./matches.service";
-import type { RiotMatch } from "./matches.types";
 
 export interface BackfillResult {
   found: number;
@@ -35,7 +35,7 @@ export async function backfillProfileIcons(
   for (const [index, matchId] of matchIds.entries()) {
     if (index > 0) await sleep(pauseMs);
     try {
-      const { participants } = toMatch(await riot.get<RiotMatch>("regional", riotPath`/lol/match/v5/matches/${matchId}`));
+      const { participants } = toMatch(await riot.get("regional", riotPath`/lol/match/v5/matches/${matchId}`, riotMatch));
       if (participants.some((p) => p.profileIconId !== null)) {
         await repository.replaceParticipants(matchId, participants);
         result.updated++;

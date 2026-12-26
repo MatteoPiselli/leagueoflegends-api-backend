@@ -2,27 +2,21 @@ import { isFresh } from "../../lib/cache";
 import { playerNotFound } from "../../lib/errors";
 import { orNotFound, riot, riotPath } from "../../lib/riot/client";
 import * as repository from "./ranked.repository";
-import { type Queue, QUEUES, type Ranked, type RankedEntry, type RiotLeagueEntry } from "./ranked.types";
+import { riotLeagueEntries, type RiotLeagueEntry } from "./ranked.riot";
+import { type Queue, QUEUES, type Ranked, type RankedEntry } from "./ranked.types";
 
 export const RANKED_CACHE_MS = 10 * 60 * 1000;
 
-/** Keeps Solo/Duo and Flex; other queues (Arena, TFT...) are not shown. */
 export function toEntries(riotEntries: RiotLeagueEntry[]): RankedEntry[] {
-  return riotEntries.flatMap((entry) => {
-    const queue = QUEUES[entry.queueType as keyof typeof QUEUES];
-    if (!queue) return [];
-    return [
-      {
-        queue,
-        tier: entry.tier,
-        division: entry.rank,
-        lp: entry.leaguePoints,
-        wins: entry.wins,
-        losses: entry.losses,
-        hotStreak: entry.hotStreak,
-      },
-    ];
-  });
+  return riotEntries.map((entry) => ({
+    queue: QUEUES[entry.queueType],
+    tier: entry.tier,
+    division: entry.rank,
+    lp: entry.leaguePoints,
+    wins: entry.wins,
+    losses: entry.losses,
+    hotStreak: entry.hotStreak,
+  }));
 }
 
 function toRanked({ entries, updatedAt }: repository.StoredRanked): Ranked {
@@ -39,7 +33,7 @@ export async function getRanked(puuid: string, now = Date.now(), maxAgeMs = RANK
   if (cached && isFresh(cached.updatedAt, maxAgeMs, now)) return toRanked(cached);
 
   const riotEntries = await orNotFound(
-    riot.get<RiotLeagueEntry[]>("platform", riotPath`/lol/league/v4/entries/by-puuid/${puuid}`),
+    riot.get("platform", riotPath`/lol/league/v4/entries/by-puuid/${puuid}`, riotLeagueEntries),
     () => playerNotFound(),
   );
   return toRanked(await repository.save(puuid, toEntries(riotEntries), new Date(now)));

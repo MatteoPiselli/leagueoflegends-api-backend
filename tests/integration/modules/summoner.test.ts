@@ -64,6 +64,15 @@ describe("GET /api/summoners/:puuid", () => {
     expect(res.body.data).toMatchObject(expected);
   });
 
+  it("answers 502 and stores nothing when Riot leaves out the level", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    mockRiot({ ...riotAnswers, [`/lol/summoner/v4/summoners/by-puuid/${PUUID}`]: { puuid: PUUID, profileIconId: 6 } });
+    const res = await asNext(createApp()).get(`/api/summoners/${PUUID}`);
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe("RIOT_BAD_RESPONSE");
+    await expect(SummonerModel.countDocuments()).resolves.toBe(0);
+  });
+
   it("refuses a malformed PUUID", async () => {
     const res = await asNext(createApp()).get("/api/summoners/not-a-puuid");
     expect(res.status).toBe(400);

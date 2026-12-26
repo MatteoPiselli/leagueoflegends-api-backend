@@ -1,7 +1,8 @@
 import { AppError } from "../../../../src/lib/errors";
 import * as repository from "../../../../src/modules/ranked/ranked.repository";
 import { getRanked, RANKED_CACHE_MS, toEntries } from "../../../../src/modules/ranked/ranked.service";
-import type { RankedEntry, RiotLeagueEntry } from "../../../../src/modules/ranked/ranked.types";
+import { riotLeagueEntries, type RiotLeagueEntry } from "../../../../src/modules/ranked/ranked.riot";
+import type { RankedEntry } from "../../../../src/modules/ranked/ranked.types";
 import { mockRiot } from "../../../helpers/riot";
 
 jest.mock("../../../../src/modules/ranked/ranked.repository", () => ({
@@ -14,7 +15,7 @@ const PUUID = "p".repeat(78);
 const PATH = `/lol/league/v4/entries/by-puuid/${PUUID}`;
 const repo = jest.mocked(repository);
 
-const riotEntry = (queueType: string, extra: Partial<RiotLeagueEntry> = {}): RiotLeagueEntry => ({
+const riotEntry = (queueType: RiotLeagueEntry["queueType"], extra: Partial<RiotLeagueEntry> = {}): RiotLeagueEntry => ({
   queueType,
   tier: "GOLD",
   rank: "II",
@@ -35,8 +36,9 @@ describe("toEntries", () => {
     ]);
   });
 
-  it("drops other queues", () => {
-    expect(toEntries([riotEntry("CHERRY"), riotEntry("RANKED_TFT_DOUBLE_UP")])).toEqual([]);
+  it("drops other queues, even when their entries look different", () => {
+    const arena = { queueType: "CHERRY", wins: 3, losses: 1 };
+    expect(toEntries(riotLeagueEntries.parse([arena, riotEntry("RANKED_SOLO_5x5")]))).toEqual([solo]);
   });
 });
 
