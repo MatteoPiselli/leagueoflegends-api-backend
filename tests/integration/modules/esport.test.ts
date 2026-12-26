@@ -1,6 +1,7 @@
 import { createApp } from "../../../src/create-app";
 import { EsportCacheModel } from "../../../src/modules/esport/esport.model";
 import { mockFetch } from "../../helpers/esport";
+import { ESPORT_PAUSE_MS } from "../../../src/modules/esport/esport.service";
 import { asNext } from "../../helpers/http";
 import { useTestDatabase } from "../../helpers/mongo";
 
@@ -92,6 +93,30 @@ describe("GET /api/esport/:league/schedule", () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({ stale: true, updatedAt: new Date(0).toISOString() });
     expect(ids(res.body.data.results)).toEqual(["LP_1"]);
+  });
+
+  it("leaves Leaguepedia alone for a while after a failure, whatever the league", async () => {
+    mockFetch({ "lol.fandom.com": leaguepediaAnswer });
+    const app = asNext(createApp());
+    await app.get("/api/esport/lec/schedule");
+    await EsportCacheModel.updateMany({}, { $set: { updatedAt: new Date(0) } }, { timestamps: false });
+
+    const down = mockFetch({});
+    await app.get("/api/esport/lec/schedule");
+    const calls = down.mock.calls.length;
+    const paused = await app.get("/api/esport/lec/schedule");
+    expect(paused.body.data).toMatchObject({ stale: true, updatedAt: new Date(0).toISOString() });
+    expect((await app.get("/api/esport/lck/schedule")).status).toBe(503);
+    expect(down.mock.calls.length).toBe(calls);
+
+    // Once the pause is over, Leaguepedia is asked again.
+    await EsportCacheModel.updateOne(
+      { key: "failure" },
+      { $set: { updatedAt: new Date(Date.now() - ESPORT_PAUSE_MS - 1000) } },
+      { timestamps: false },
+    );
+    mockFetch({ "lol.fandom.com": leaguepediaAnswer });
+    expect((await app.get("/api/esport/lec/schedule")).body.data).toMatchObject({ stale: false });
   });
 
   it("reads an entry kept from the time of two sources", async () => {

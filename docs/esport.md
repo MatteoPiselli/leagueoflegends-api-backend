@@ -22,7 +22,9 @@ flowchart LR
   NEXT[Serveur Next] --> B[module esport]
   B --> C{cache encore frais ?}
   C -- oui --> DB[(MongoDB esport_cache)]
-  C -- non --> P[Leaguepedia]
+  C -- non --> F{échec il y a moins de 2 min ?}
+  F -- non --> P[Leaguepedia]
+  F -- oui --> S
   P --> DB
   P -- erreur --> S{dernier cache ?}
   S -- oui --> DB
@@ -43,6 +45,7 @@ La réponse porte aussi `league`, `stale` et `updatedAt`. Un match vaut `{ id, l
 
 - Appels faits uniquement côté backend. Le dernier bon résultat est gardé dans `esport_cache` (`key` unique : `schedule:lec`, `schedule:lck`…).
 - Si Leaguepedia échoue, on sert ce dernier résultat avec `stale: true`, quel que soit son âge. Sans cache, `503 ESPORT_UNAVAILABLE`, et l'accueil masque le bloc.
+- Après un échec, Leaguepedia n'est plus appelée pendant 2 minutes, quelle que soit la ligue : le wiki compte les appels par client. La date du dernier échec est gardée dans `esport_cache` (`key` : `failure`), donc partagée entre les instances Vercel. Des logos qui manquent ne comptent pas comme un échec.
 - Table Cargo `MatchSchedule`, pages `LIGUE/<année> Season/…`, `<année> Season World Championship…`, `<année> Mid-Season Invitational…`, `<année> First Stand…`, `Esports World Cup <année>` (la page seule, ses sous-pages sont les qualifications en ligne), de 180 jours avant aujourd'hui à 30 jours après (deux saisons autour du Nouvel An). Les 180 jours couvrent l'intersaison : la LEC ne joue pas de fin septembre à mi-janvier. La requête va du match le plus lointain au plus ancien : au-delà de 200 lignes, ce sont les vieux résultats qui manquent, jamais les matchs à venir.
 - La table `Teams` est jointe pour le sigle (`Short`) et le nom du fichier de logo (`Image`). Ce fichier est souvent le logo « profil », qui porte le nom de l'équipe et devient illisible à 30 px : le backend demande d'abord l'emblème carré, rangé sous le nom fixe `<page de l'équipe>logo square.png`, et ne prend `Image` qu'à défaut. Une équipe sans logo dans `Teams` n'en reçoit pas (« TBD » a un fichier carré, un simple gabarit gris). Une seconde requête (`prop=imageinfo`, 50 fichiers au plus par appel, les appels partent ensemble au-delà) donne l'adresse des vignettes. Un appel qui échoue, ou tarde plus de 3 s, laisse ses équipes sans logo. Deux requêtes par rafraîchissement, trois au-delà de 25 équipes, avec un `User-Agent` qui nomme l'application.
 - Le suffixe entre parenthèses que le wiki ajoute aux homonymes (« Team Secret (Vietnamese Team) ») est retiré du nom.
@@ -66,6 +69,7 @@ La réponse porte aussi `league`, `stale` et `updatedAt`. Un match vaut `{ id, l
 - 2026-12-23 — À la demande de Matteo, qui voulait le logo seul sans le nom de l'équipe : emblème carré du wiki en premier, `Teams.Image` à défaut.
 - 2026-12-23 — Pas de classement : Matteo ne veut pas le reconstruire à partir de la table Cargo `Standings` de Leaguepedia. Le bloc esport s'en tient au calendrier et aux résultats.
 - 2026-12-26 — Résultats cherchés sur 180 jours au lieu de 30 : pendant l'intersaison, « Derniers résultats » était vide, donc absent de l'accueil.
+- 2026-12-26 — Pause de 2 minutes après un échec de Leaguepedia, à la demande de Matteo : avant, chaque visite relançait un appel tant que la source ne répondait pas.
 
 ## Questions ouvertes
 

@@ -147,6 +147,9 @@ Retour arrière : « Instant Rollback » dans Vercel vers le déploiement de `98
 
 - [x] « Derniers résultats » absent de l'accueil pendant l'intersaison (signalé par Matteo le 2026-12-26) : la requête Leaguepedia remonte à 180 jours au lieu de 30, du plus récent au plus ancien ; test, `docs/esport.md`
   - [x] `/simplify` et `/security-review` (aucune faille), accueil essayé en local sur une base vide avec les vraies données de Leaguepedia
+  - [x] [PR #42](https://github.com/MatteoPiselli/leagueoflegends-api-backend/pull/42) fusionnée, CI et Vercel verts, en production ; affichage confirmé par Matteo
+- [x] Pause de 2 minutes après un échec de Leaguepedia, commune à toutes les ligues (demandée par Matteo le 2026-12-26) ; test, `docs/esport.md`
+  - [x] `/simplify` et `/security-review` (aucune faille), accueil essayé en local avec une panne simulée
   - [ ] Prévu : PR vers `main`, CI et check Vercel, déploiement
 
 ## Bilan

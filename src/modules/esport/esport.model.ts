@@ -1,6 +1,6 @@
 import { Schema, model } from "mongoose";
 
-/** Last good answer of Leaguepedia, by key ("schedule:lec"). Served when it fails. */
+/** Last good answer of Leaguepedia, by key ("schedule:lec"), served when it fails; "failure" dates its last failure. */
 const esportCacheSchema = new Schema(
   {
     key: { type: String, required: true, unique: true },
