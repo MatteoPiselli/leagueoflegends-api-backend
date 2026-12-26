@@ -103,9 +103,11 @@ Routes des demandes d'accès :
 | `BACKEND_URL` | Next | adresse du backend |
 | `INTERNAL_API_TOKEN` | Next et backend | secret partagé |
 | `OWNER_DISCORD_ID` | Next et backend | identifie le propriétaire |
-| `AUTH_SECRET` | Next | Auth.js |
+| `AUTH_SECRET` | Next | chiffre le cookie de session d'Auth.js |
+| `NEXTAUTH_URL` | Next | adresse publique de l'app, vers laquelle Discord renvoie |
 | `AUTH_DISCORD_ID`, `AUTH_DISCORD_SECRET` | Next | app OAuth Discord |
 | `RIOT_API_KEY` | backend | clé personnelle |
+| `CONNECTION_STRING` | backend | adresse de la base MongoDB |
 
 ## Plus tard
 

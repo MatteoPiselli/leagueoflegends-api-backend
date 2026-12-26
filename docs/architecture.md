@@ -6,9 +6,11 @@ Voir aussi : [acces.md](acces.md) (connexion, liste d'accès, protection de l'AP
 
 SummonerFinder est une app **privée** : une clé Riot personnelle, utilisée par le propriétaire et une liste fermée d'invités (amis, recruteurs). Elle n'est pas destinée au public et ne demandera pas de clé production.
 
-## État actuel (audit du 2026-12-21)
+## État avant la refonte (audit du 2026-12-21)
 
-Express 4.16.4, JavaScript CommonJS, Mongoose 8, `fetch` natif vers l'API Riot, déploiement Vercel (`vercel.json` au format legacy), en ligne publiquement.
+Ce code a été remplacé le 2026-12-26. Cette partie est gardée pour mémoire, elle ne décrit plus l'app.
+
+Express 4.16.4, JavaScript CommonJS, Mongoose 8, `fetch` natif vers l'API Riot, déploiement Vercel (`vercel.json` au format legacy), API ouverte à tous.
 
 ```mermaid
 flowchart LR
@@ -22,7 +24,7 @@ flowchart LR
   U[utils/riotRateLimit] --> A
 ```
 
-Problèmes majeurs :
+Problèmes majeurs de cet ancien code :
 
 - **Budget Riot** : 101 appels pour une requête de stats champions (limite 100 / 2 min), 429 avalés (`utils/riotRateLimit.js:14`), pause de 120 s incompatible avec Vercel.
 - **Sécurité** : API publique sans rate limit, sans validation, injection NoSQL via `req.query.queueType` (`championDbService.js:7`), paramètres non encodés dans les URL Riot, clé Riot en query string.
@@ -31,7 +33,7 @@ Problèmes majeurs :
 - **Données** : pas d'index unique, pas de TTL, historique de matchs figé, masteries qui s'accumulent.
 - **Tests** : 6 fichiers d'intégration vides, CI qui ne lance pas les tests.
 
-## Cible
+## Architecture
 
 Backend en TypeScript, organisé par domaine, en production depuis le 2026-12-26. Seul le serveur Next appelle ce backend.
 
@@ -43,16 +45,19 @@ src/
   config/env.ts             # variables validées au démarrage (zod)
   lib/
     db.ts                   # connexion Mongo mise en cache (serverless)
-    riot/client.ts          # X-Riot-Token, EUW fixe (euw1 / europe), file d'attente, retry sur 429 (Retry-After)
+    cache.ts · errors.ts · owner.ts · schemas.ts · stats.ts      # outils partagés par les modules
+    riot/client.ts          # X-Riot-Token, EUW fixe (euw1 / europe), retry sur 429 (Retry-After)
+    riot/rate-limiter.ts    # file d'attente qui respecte les limites de la clé
     esport/                 # leaguepedia.ts, http.ts, types.ts
   middlewares/
     internal-auth.ts        # header X-Internal-Token obligatoire
     require-owner.ts        # routes d'admin : X-User-Id = discord:<OWNER_DISCORD_ID>
     error-handler.ts · not-found.ts · validate.ts · rate-limit.ts
   modules/
-    summoner/ ranked/ matches/ masteries/ champion-stats/ profile-insights/ esport/ access/
+    summoner/ ranked/ matches/ masteries/ champion-stats/ profile-insights/ refresh/ esport/ access/
       *.routes.ts · *.controller.ts · *.service.ts · *.repository.ts
-      *.model.ts · *.schema.ts · *.types.ts
+      *.model.ts · *.schema.ts · *.types.ts      # seulement ceux dont le module a besoin
+  scripts/                  # rattrapage des icônes de profil, lancé à la main
 tests/
   unit/ · integration/      # Supertest + mongodb-memory-server
 ```
@@ -163,7 +168,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 - Hôtes fixes : `euw1` (summoner, league, maîtrises) et `europe` (compte, matchs). La clé part dans l'en-tête `X-Riot-Token`, jamais dans l'URL ni dans les logs.
 - Les chemins se construisent avec le gabarit `riotPath`, qui encode chaque valeur (`Nom#TAG`, espaces, accents, `../`).
 - File d'attente en mémoire par hôte (`rate-limiter.ts`) : 20 requêtes/s et 100 requêtes/2 min, les limites d'une clé personnelle. Les créneaux sont attribués dans l'ordre ; si le prochain créneau libre est à plus de 10 s, 503 `RIOT_RATE_LIMITED` (avec `retryAfterSeconds`) plutôt qu'une fonction Vercel qui attend.
-- 429 : l'hôte est bloqué pendant `Retry-After` si Riot indique une limite d'application (`X-Rate-Limit-Type: application` ou absent) ; une limite de méthode ou de service ne bloque que l'appel en cours ; un seul nouvel essai si l'attente est de 5 s au plus, sinon 503. 5xx : un nouvel essai, puis 502 `RIOT_UNAVAILABLE`. 401/403 : 502 et un log qui pointe la clé (elle expire toutes les 24 h). 404 : `RiotNotFoundError`, que chaque service traduit (joueur inconnu, etc.). Délai de 8 s par appel, sinon 504 `RIOT_TIMEOUT`.
+- 429 : l'hôte est bloqué pendant `Retry-After` si Riot indique une limite d'application (`X-Rate-Limit-Type: application` ou absent) ; une limite de méthode ou de service ne bloque que l'appel en cours ; un seul nouvel essai si l'attente est de 5 s au plus, sinon 503. 5xx : un nouvel essai, puis 502 `RIOT_UNAVAILABLE`. 401/403 : 502 et un log qui pointe la clé (absente, invalide ou expirée). 404 : `RiotNotFoundError`, que chaque service traduit (joueur inconnu, etc.). Délai de 8 s par appel, sinon 504 `RIOT_TIMEOUT`.
 - Aucune réponse de Riot n'est renvoyée telle quelle au client.
 - Limite connue : la file vit dans chaque instance Vercel. Plusieurs instances simultanées peuvent dépasser ensemble le budget de la clé ; le chemin 429 reste alors le garde-fou (voir Questions ouvertes).
 
@@ -186,7 +191,7 @@ Ordre dans `create-app.ts` : helmet → `internal-auth` → limites → `express
 
 - Cache 10 min (collection `rankeds`, un document par `puuid`, remplacé en entier), sinon `league-v4 /entries/by-puuid` (euw1).
 - Seules Solo/Duo (`RANKED_SOLO_5x5` → `solo`) et Flex (`RANKED_FLEX_SR` → `flex`) sont gardées.
-- Chaque appel Riot ajoute un relevé par file classée dans `lp_snapshots` `{ puuid, queue, tier, division, lp, wins, losses, at }`, `at` étant l'heure de l'appel. Les relevés servent au LP par match (tâche 8).
+- Chaque appel Riot ajoute un relevé par file classée dans `lp_snapshots` `{ puuid, queue, tier, division, lp, wins, losses, at }`, `at` étant l'heure de l'appel. Les relevés servent à calculer les LP par match (voir « LP par match et par groupe de matchs »).
 - 404 `SUMMONER_NOT_FOUND` si Riot ne connaît pas ce PUUID.
 
 ### Module masteries
@@ -268,12 +273,14 @@ flowchart TD
 - `summoners { riotIdKey, updatedAt: -1 }` (non unique : un Riot ID peut changer de compte, le plus récent l'emporte)
 - `matches.matchId` unique
 - `matches { participants.puuid, queueId, endedAt: -1 }` (matchs d'un joueur : LP, stats par champion, résumé)
+- `matches { participants.puuid, endedAt: -1 }` (dernier match connu d'un coéquipier, pour son icône)
 - `match_lists { puuid, queue }` unique
 - `masteries.puuid` unique (un document par joueur, top 3 en tableau)
 - `rankeds.puuid` unique
 - `lp_snapshots { puuid, queue, at }`
 - `esport_cache.key` unique
 - `access_entries { type, identifier }` unique
+- `access_requests.identifier` unique
 
 ## Décisions
 
